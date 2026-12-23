@@ -4,12 +4,14 @@ import com.neonserpent.game.SnakeGame;
 import com.neonserpent.game.SnakeGame.Cell;
 import com.neonserpent.game.SnakeGame.Direction;
 import com.neonserpent.game.SnakeGame.Mode;
+import com.neonserpent.game.SnakeGame.FoodType;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import org.lwjgl.glfw.GLFW;
 import org.joml.Matrix3x2fStack;
@@ -30,7 +32,10 @@ public final class SnakeScreen extends Screen {
 
     private static final ItemStack HEAD_BLOCK = Blocks.SEA_LANTERN.asItem().getDefaultInstance();
     private static final ItemStack BODY_BLOCK = Blocks.WARPED_WART_BLOCK.asItem().getDefaultInstance();
-    private static final ItemStack FOOD_BLOCK = Blocks.REDSTONE_BLOCK.asItem().getDefaultInstance();
+    private static final ItemStack APPLE_ITEM = Items.APPLE.getDefaultInstance();
+    private static final ItemStack GOLDEN_APPLE_ITEM = Items.GOLDEN_APPLE.getDefaultInstance();
+    private static final ItemStack ENERGY_CRYSTAL_ITEM = Items.AMETHYST_SHARD.getDefaultInstance();
+    private static final ItemStack RELIC_ITEM = Items.NETHER_STAR.getDefaultInstance();
 
     private final SnakeGame game = SnakeGame.get();
     private HitBox startButton = HitBox.EMPTY;
@@ -70,7 +75,10 @@ public final class SnakeScreen extends Screen {
         int y = l.panelY() + 16;
         graphics.drawString(font, "NEON SERPENT", x, y, CYAN, false);
         if (l.panelWidth() >= 460) {
-            graphics.drawString(font, "ARCADE PROTOCOL  //  CYBER ENDLESS", x, y + 18, MUTED, false);
+            graphics.drawString(font, "APPLE +20   GOLDEN +30   CRYSTAL +50", x, y + 18, MUTED, false);
+            if (game.rewardNotificationActive()) {
+                graphics.drawString(font, "RELIC UNLOCKED  +1 NETHER STAR", x, y + 34, LIME, false);
+            }
         }
 
         int right = l.panelX() + l.panelWidth() - 22;
@@ -110,13 +118,24 @@ public final class SnakeScreen extends Screen {
 
         Cell food = game.food();
         if (food != null) {
+            FoodType type = game.foodType();
             int fx = l.boardX() + food.x() * l.cellSize();
             int fy = l.boardY() + food.y() * l.cellSize();
             float pulse = 0.88f + (float) Math.sin(System.nanoTime() / 170_000_000.0) * 0.08f;
             int inset = Math.max(1, Math.round((1.0f - pulse) * l.cellSize()));
+            int glow = switch (type) {
+                case APPLE -> 0x66FF456E;
+                case GOLDEN_APPLE -> 0x77FFD54A;
+                case ENERGY_CRYSTAL -> 0x7763B8FF;
+            };
+            ItemStack collectible = switch (type) {
+                case APPLE -> APPLE_ITEM;
+                case GOLDEN_APPLE -> GOLDEN_APPLE_ITEM;
+                case ENERGY_CRYSTAL -> ENERGY_CRYSTAL_ITEM;
+            };
             graphics.fill(fx - inset, fy - inset, fx + l.cellSize() + inset,
-                fy + l.cellSize() + inset, 0x66FF456E);
-            drawBlock(graphics, FOOD_BLOCK, fx, fy, l.cellSize(), pulse);
+                fy + l.cellSize() + inset, glow);
+            drawBlock(graphics, collectible, fx, fy, l.cellSize(), pulse);
         }
 
         drawSnake(graphics, l, partialTick);
@@ -237,6 +256,9 @@ public final class SnakeScreen extends Screen {
             drawInfo(graphics, "LEVEL", String.format("%02d", game.speedLevel()), x + 12, infoY + 12, CYAN);
             drawInfo(graphics, "LENGTH", String.format("%02d", game.snakeLength()), x + 12, infoY + 35, PURPLE);
             drawInfo(graphics, "EATEN", String.format("%02d", game.foodCollected()), x + 12, infoY + 58, LIME);
+            drawInfo(graphics, "RELICS", String.format("%02d", game.totalRelics()), x + 12, infoY + 81, LIME);
+            drawInfo(graphics, "NEXT STAR", String.format("%03d", game.pointsToNextRelic()), x + 12, infoY + 99, CYAN);
+            graphics.renderFakeItem(RELIC_ITEM, x + w - 35, infoY + 78);
         }
     }
 
