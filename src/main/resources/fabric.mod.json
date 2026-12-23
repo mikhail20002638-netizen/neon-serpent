@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "neon_serpent",
+  "version": "${version}",
+  "name": "Neon Serpent",
+  "description": "A cyberpunk Snake arcade inside Minecraft.",
+  "authors": ["mikhail20002638-netizen"],
+  "contact": {
+    "sources": "https://github.com/mikhail20002638-netizen/neon-serpent"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.neonserpent.NeonSerpentClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
