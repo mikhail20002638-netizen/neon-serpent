@@ -13,11 +13,12 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
-/** Owns the Snake simulation and persistent local leaderboard. */
+/** Owns the Snake simulation, collectibles, milestone rewards and leaderboard. */
 public final class SnakeGame {
     public static final int GRID_WIDTH = 28;
     public static final int GRID_HEIGHT = 18;
     private static final long CLIENT_TICK_MILLIS = 50L;
+    private static final long REWARD_NOTIFICATION_NANOS = 3_500_000_000L;
     private static final SnakeGame INSTANCE = new SnakeGame();
 
     private final Random random = new Random();
@@ -26,12 +27,16 @@ public final class SnakeGame {
     private List<Cell> snake = new ArrayList<>();
     private List<Cell> previousSnake = new ArrayList<>();
     private Cell food;
+    private FoodType foodType = FoodType.APPLE;
     private Direction direction = Direction.RIGHT;
     private Direction queuedDirection = Direction.RIGHT;
     private Mode mode = Mode.READY;
     private int score;
     private int foodCollected;
     private int recordedSessionScore;
+    private int rewardsEarnedThisRun;
+    private int totalRelics;
+    private long rewardNotificationUntil;
     private long accumulatorMillis;
 
     private SnakeGame() {
@@ -44,26 +49,25 @@ public final class SnakeGame {
 
     public void loadRecords() {
         Path file = scoreFile();
-        if (!Files.isRegularFile(file)) {
-            return;
-        }
-
-        topScores.clear();
-        try {
-            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
-                try {
-                    int value = Integer.parseInt(line.trim());
-                    if (value > 0 && !topScores.contains(value)) {
-                        topScores.add(value);
+        if (Files.isRegularFile(file)) {
+            topScores.clear();
+            try {
+                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                    try {
+                        int value = Integer.parseInt(line.trim());
+                        if (value > 0 && !topScores.contains(value)) {
+                            topScores.add(value);
+                        }
+                    } catch (NumberFormatException ignored) {
+                        // Ignore malformed lines without losing other valid scores.
                     }
-                } catch (NumberFormatException ignored) {
-                    // Ignore malformed lines without losing other valid scores.
                 }
+                sortAndTrimScores();
+            } catch (IOException exception) {
+                System.err.println("[Neon Serpent] Could not load scores: " + exception.getMessage());
             }
-            sortAndTrimScores();
-        } catch (IOException exception) {
-            System.err.println("[Neon Serpent] Could not load scores: " + exception.getMessage());
         }
+        loadRelics();
     }
 
     public void clientTick() {
@@ -114,6 +118,8 @@ public final class SnakeGame {
         score = 0;
         foodCollected = 0;
         recordedSessionScore = 0;
+        rewardsEarnedThisRun = 0;
+        rewardNotificationUntil = 0L;
         accumulatorMillis = 0L;
         direction = Direction.RIGHT;
         queuedDirection = Direction.RIGHT;
@@ -142,6 +148,7 @@ public final class SnakeGame {
             Math.floorMod(head.y() + direction.dy, GRID_HEIGHT)
         );
         boolean eating = nextHead.equals(food);
+        FoodType collectedType = eating ? foodType : null;
 
         List<Cell> moved = new ArrayList<>(snake.size() + (eating ? 1 : 0));
         moved.add(nextHead);
@@ -152,10 +159,24 @@ public final class SnakeGame {
         snake = moved;
 
         if (eating) {
-            score += 10;
+            score += collectedType.points();
             foodCollected++;
+            awardMilestoneRelics();
             spawnFood();
         }
+    }
+
+    private void awardMilestoneRelics() {
+        int reachedMilestones = score / 100;
+        if (reachedMilestones <= rewardsEarnedThisRun) {
+            return;
+        }
+
+        int newlyEarned = reachedMilestones - rewardsEarnedThisRun;
+        rewardsEarnedThisRun = reachedMilestones;
+        totalRelics += newlyEarned;
+        rewardNotificationUntil = System.nanoTime() + REWARD_NOTIFICATION_NANOS;
+        saveRelics();
     }
 
     private void spawnFood() {
@@ -176,6 +197,10 @@ public final class SnakeGame {
             recordCurrentScore();
         } else {
             food = freeCells.get(random.nextInt(freeCells.size()));
+            int roll = random.nextInt(100);
+            foodType = roll < 60 ? FoodType.APPLE
+                : roll < 90 ? FoodType.GOLDEN_APPLE
+                : FoodType.ENERGY_CRYSTAL;
         }
     }
 
@@ -217,8 +242,34 @@ public final class SnakeGame {
         }
     }
 
+    private void loadRelics() {
+        Path file = relicFile();
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        try {
+            totalRelics = Math.max(0, Integer.parseInt(Files.readString(file, StandardCharsets.UTF_8).trim()));
+        } catch (IOException | NumberFormatException exception) {
+            System.err.println("[Neon Serpent] Could not load relic collection: " + exception.getMessage());
+        }
+    }
+
+    private void saveRelics() {
+        Path file = relicFile();
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, Integer.toString(totalRelics), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not save relic collection: " + exception.getMessage());
+        }
+    }
+
     private Path scoreFile() {
         return FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-scores.txt");
+    }
+
+    private Path relicFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-relics.txt");
     }
 
     /** Interpolation fraction for the currently animated step. */
@@ -238,6 +289,10 @@ public final class SnakeGame {
 
     public Cell food() {
         return food;
+    }
+
+    public FoodType foodType() {
+        return foodType;
     }
 
     public int score() {
@@ -261,6 +316,18 @@ public final class SnakeGame {
         return snake.size();
     }
 
+    public int totalRelics() {
+        return totalRelics;
+    }
+
+    public int pointsToNextRelic() {
+        return 100 - (score % 100);
+    }
+
+    public boolean rewardNotificationActive() {
+        return System.nanoTime() < rewardNotificationUntil;
+    }
+
     public List<Integer> topScores() {
         return List.copyOf(topScores);
     }
@@ -280,6 +347,22 @@ public final class SnakeGame {
             case PAUSED -> "PAUSED";
             case COMPLETE -> "MAX SCORE";
         };
+    }
+
+    public enum FoodType {
+        APPLE(20),
+        GOLDEN_APPLE(30),
+        ENERGY_CRYSTAL(50);
+
+        private final int points;
+
+        FoodType(int points) {
+            this.points = points;
+        }
+
+        public int points() {
+            return points;
+        }
     }
 
     public enum Mode {
