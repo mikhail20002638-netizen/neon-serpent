@@ -40,9 +40,10 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 
+def archiveProjectName = project.name.toString()
 jar {
     from('LICENSE') {
-        rename { "${it}_${project.name}" }
+        rename { fileName -> "${fileName}_${archiveProjectName}" }
     }
 }
 
