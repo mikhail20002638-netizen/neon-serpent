@@ -10,6 +10,8 @@ A client-side cyberpunk Snake arcade mod for **Minecraft 1.21.11 + Fabric**.
 - Smooth movement between grid cells.
 - WASD or arrow-key controls.
 - No game over: walls wrap around and the snake phases through itself.
+- Collectibles: apples (+20), golden apples (+30), and rare energy crystals (+50).
+- A Nether Star relic is awarded for every 100 points; the collection is saved between sessions.
 - Speed increases every five collected items.
 - Personal top-five scoreboard saved in the Minecraft config directory.
 - Press **Esc** to pause and close the screen. Run `/snake` again and press **START / RESUME** to continue.
@@ -48,8 +50,9 @@ The GitHub Actions workflow builds the mod on every push and pull request. Downl
 
 ## Gameplay
 
-- Each collected item grants **10 points** and adds one segment.
-- Every five items increase the speed.
+- A normal apple grants **20 points**, a golden apple grants **30 points**, and a rare energy crystal grants **50 points**. Every collectible adds one segment.
+- Every **100 points** awards one collectible **Nether Star relic**. Relics are counted in the arcade and saved between sessions; they are not added to the player's Minecraft inventory.
+- Every five collectibles increase the speed.
 - The playfield wraps at its edges.
 - Touching the snake's own body triggers **Cyber Phase**: the snake passes through itself without losing progress.
 - The run ends only when every cell on the board is occupied.
