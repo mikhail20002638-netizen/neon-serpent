@@ -19,12 +19,12 @@ A client-side cyberpunk Snake arcade mod for **Minecraft 1.21.11 + Fabric**.
 - Minecraft 1.21.11
 - Fabric Loader 0.20.1 or newer
 - Fabric API 0.141.7+1.21.11
-- Java 21 or newer
-- Gradle 9.9.4 (GitHub Actions installs it automatically)
+- Java 21 or newer to run Minecraft and the compiled mod
+- JDK 25 and Gradle 9.9.4 to build with the current Fabric Loom snapshot (the compiler targets Java 21 bytecode)
 
 ## Build locally
 
-Install Gradle 9.9.4 and run:
+Install JDK 25 and Gradle 9.9.4, then run:
 
 ```bash
 gradle --version
