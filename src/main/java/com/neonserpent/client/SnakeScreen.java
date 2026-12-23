@@ -252,7 +252,7 @@ public final class SnakeScreen extends Screen {
 
         if (!compact) {
             drawRewardTable(graphics, x, y + 194, w, false);
-        } else if (h >= 230) {
+        } else if (h >= 210) {
             drawRewardTable(graphics, x, y + 116, w, true);
         }
     }
@@ -260,8 +260,8 @@ public final class SnakeScreen extends Screen {
     private void drawRewardTable(GuiGraphics graphics, int x, int y, int width, boolean compact) {
         graphics.fill(x + 10, y, x + width - 10, y + 1, 0x5538E8D0);
         graphics.drawString(font, "REWARD DROP CHANCES", x + 12, y + 5, CYAN, false);
-        int rowHeight = compact ? 10 : 11;
-        int startY = y + 19;
+        int rowHeight = compact ? 8 : 11;
+        int startY = y + (compact ? 17 : 19);
         for (int i = 0; i < SnakeGame.rewardTable().size(); i++) {
             var reward = SnakeGame.rewardTable().get(i);
             int rowY = startY + i * rowHeight;
