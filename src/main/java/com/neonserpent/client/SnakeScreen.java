@@ -34,7 +34,7 @@ public final class SnakeScreen extends Screen {
     private static final ItemStack BODY_BLOCK = Blocks.WARPED_WART_BLOCK.asItem().getDefaultInstance();
     private static final ItemStack APPLE_ITEM = Items.APPLE.getDefaultInstance();
     private static final ItemStack GOLDEN_APPLE_ITEM = Items.GOLDEN_APPLE.getDefaultInstance();
-    private static final ItemStack ENERGY_CRYSTAL_ITEM = Items.AMETHYST_SHARD.getDefaultInstance();
+    private static final ItemStack ENERGY_CRYSTAL_ITEM = Items.END_CRYSTAL.getDefaultInstance();
     private static final ItemStack RELIC_ITEM = Items.NETHER_STAR.getDefaultInstance();
 
     private final SnakeGame game = SnakeGame.get();
@@ -251,16 +251,8 @@ public final class SnakeScreen extends Screen {
         }
 
         if (!compact) {
-            int infoY = rowY + 5 * rowGap + 6;
-            graphics.fill(x + 10, infoY, x + w - 10, infoY + 1, 0x5538E8D0);
-            drawInfo(graphics, "LEVEL", String.format("%02d", game.speedLevel()), x + 12, infoY + 12, CYAN);
-            drawInfo(graphics, "LENGTH", String.format("%02d", game.snakeLength()), x + 12, infoY + 35, PURPLE);
-            drawInfo(graphics, "EATEN", String.format("%02d", game.foodCollected()), x + 12, infoY + 58, LIME);
-            drawInfo(graphics, "RELICS", String.format("%02d", game.totalRelics()), x + 12, infoY + 81, LIME);
-            drawInfo(graphics, "NEXT STAR", String.format("%03d", game.pointsToNextRelic()), x + 12, infoY + 99, CYAN);
-            graphics.renderFakeItem(RELIC_ITEM, x + w - 35, infoY + 78);
-            drawRewardTable(graphics, x, infoY + 112, w, false);
-        } else {
+            drawRewardTable(graphics, x, y + 194, w, false);
+        } else if (h >= 230) {
             drawRewardTable(graphics, x, y + 116, w, true);
         }
     }
