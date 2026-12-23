@@ -75,14 +75,10 @@ public final class SnakeScreen extends Screen {
         int y = l.panelY() + 16;
         graphics.drawString(font, "NEON SERPENT", x, y, CYAN, false);
         if (l.panelWidth() >= 460) {
-            graphics.drawString(font, "APPLE +20   GOLDEN +30   CRYSTAL +50", x, y + 18, MUTED, false);
+            graphics.drawString(font, "APPLE +10   GOLDEN +20   ENDER CRYSTAL +40", x, y + 18, MUTED, false);
         }
         if (l.panelWidth() >= 360) {
-            String relicStatus = game.rewardNotificationActive()
-                ? "RELIC UNLOCKED  +1 NETHER STAR"
-                : "NETHER STARS " + game.totalRelics() + "  //  NEXT " + game.pointsToNextRelic();
-            graphics.drawString(font, relicStatus, x, y + 34,
-                game.rewardNotificationActive() ? LIME : PURPLE, false);
+            graphics.drawString(font, "MOVE: WASD / ARROWS     ESC: PAUSE + CLOSE", x, y + 34, PURPLE, false);
         }
 
         int right = l.panelX() + l.panelWidth() - 22;
@@ -263,6 +259,24 @@ public final class SnakeScreen extends Screen {
             drawInfo(graphics, "RELICS", String.format("%02d", game.totalRelics()), x + 12, infoY + 81, LIME);
             drawInfo(graphics, "NEXT STAR", String.format("%03d", game.pointsToNextRelic()), x + 12, infoY + 99, CYAN);
             graphics.renderFakeItem(RELIC_ITEM, x + w - 35, infoY + 78);
+            drawRewardTable(graphics, x, infoY + 112, w, false);
+        } else {
+            drawRewardTable(graphics, x, y + 116, w, true);
+        }
+    }
+
+    private void drawRewardTable(GuiGraphics graphics, int x, int y, int width, boolean compact) {
+        graphics.fill(x + 10, y, x + width - 10, y + 1, 0x5538E8D0);
+        graphics.drawString(font, "REWARD DROP CHANCES", x + 12, y + 5, CYAN, false);
+        int rowHeight = compact ? 10 : 11;
+        int startY = y + 19;
+        for (int i = 0; i < SnakeGame.rewardTable().size(); i++) {
+            var reward = SnakeGame.rewardTable().get(i);
+            int rowY = startY + i * rowHeight;
+            String label = reward.label();
+            String chance = reward.chance() + "%";
+            graphics.drawString(font, label, x + 12, rowY, i == 6 ? PURPLE : WHITE, false);
+            graphics.drawString(font, chance, x + width - font.width(chance) - 12, rowY, LIME, false);
         }
     }
 
