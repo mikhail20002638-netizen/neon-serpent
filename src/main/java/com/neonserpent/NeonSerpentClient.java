@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 /** Client entrypoint for Neon Serpent. */
 public final class NeonSerpentClient implements ClientModInitializer {
@@ -18,6 +19,15 @@ public final class NeonSerpentClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.screen instanceof SnakeScreen) {
                 SnakeGame.get().clientTick();
+                if (client.player != null) {
+                    for (var reward : SnakeGame.get().drainPendingRewards()) {
+                        String itemId = BuiltInRegistries.ITEM.getKey(reward.item()).toString();
+                        client.player.connection.sendCommand("give @s " + itemId + " " + reward.amount());
+                        client.player.displayClientMessage(Component.literal(
+                            "§bNeon Serpent §7» §fReward: §e" + reward.label()
+                        ), false);
+                    }
+                }
             }
         });
 
