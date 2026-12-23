@@ -76,9 +76,13 @@ public final class SnakeScreen extends Screen {
         graphics.drawString(font, "NEON SERPENT", x, y, CYAN, false);
         if (l.panelWidth() >= 460) {
             graphics.drawString(font, "APPLE +20   GOLDEN +30   CRYSTAL +50", x, y + 18, MUTED, false);
-            if (game.rewardNotificationActive()) {
-                graphics.drawString(font, "RELIC UNLOCKED  +1 NETHER STAR", x, y + 34, LIME, false);
-            }
+        }
+        if (l.panelWidth() >= 360) {
+            String relicStatus = game.rewardNotificationActive()
+                ? "RELIC UNLOCKED  +1 NETHER STAR"
+                : "NETHER STARS " + game.totalRelics() + "  //  NEXT " + game.pointsToNextRelic();
+            graphics.drawString(font, relicStatus, x, y + 34,
+                game.rewardNotificationActive() ? LIME : PURPLE, false);
         }
 
         int right = l.panelX() + l.panelWidth() - 22;
