@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -23,6 +25,19 @@ public final class SnakeGame {
 
     private final Random random = new Random();
     private final List<Integer> topScores = new ArrayList<>();
+    private final List<ItemStackReward> pendingRewards = new ArrayList<>();
+    private static final List<ItemStackReward> REWARD_TABLE = List.of(
+        new ItemStackReward(Items.DIAMOND, 5, 24, "5 Diamonds"),
+        new ItemStackReward(Items.DIAMOND_BLOCK, 1, 8, "Diamond Block"),
+        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 20, "2 Netherite Scrap"),
+        new ItemStackReward(Items.NETHERITE_INGOT, 1, 12, "Netherite Ingot"),
+        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 8, "Netherite Upgrade"),
+        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 5, "Totem of Undying"),
+        new ItemStackReward(Items.ELYTRA, 1, 1, "Elytra"),
+        new ItemStackReward(Items.BEACON, 1, 2, "Beacon"),
+        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 5, "Enchanted Golden Apple"),
+        new ItemStackReward(Items.ENDER_CHEST, 1, 15, "Ender Chest")
+    );
 
     private List<Cell> snake = new ArrayList<>();
     private List<Cell> previousSnake = new ArrayList<>();
@@ -161,12 +176,12 @@ public final class SnakeGame {
         if (eating) {
             score += collectedType.points();
             foodCollected++;
-            awardMilestoneRelics();
+            awardMilestoneRewards();
             spawnFood();
         }
     }
 
-    private void awardMilestoneRelics() {
+    private void awardMilestoneRewards() {
         int reachedMilestones = score / 100;
         if (reachedMilestones <= rewardsEarnedThisRun) {
             return;
@@ -174,6 +189,9 @@ public final class SnakeGame {
 
         int newlyEarned = reachedMilestones - rewardsEarnedThisRun;
         rewardsEarnedThisRun = reachedMilestones;
+        for (int i = 0; i < newlyEarned; i++) {
+            pendingRewards.add(rollReward());
+        }
         totalRelics += newlyEarned;
         rewardNotificationUntil = System.nanoTime() + REWARD_NOTIFICATION_NANOS;
         saveRelics();
@@ -316,6 +334,28 @@ public final class SnakeGame {
         return snake.size();
     }
 
+    private ItemStackReward rollReward() {
+        int roll = random.nextInt(100);
+        int cumulative = 0;
+        for (ItemStackReward reward : REWARD_TABLE) {
+            cumulative += reward.chance();
+            if (roll < cumulative) {
+                return reward;
+            }
+        }
+        return REWARD_TABLE.getLast();
+    }
+
+    public List<ItemStackReward> drainPendingRewards() {
+        List<ItemStackReward> rewards = List.copyOf(pendingRewards);
+        pendingRewards.clear();
+        return rewards;
+    }
+
+    public static List<ItemStackReward> rewardTable() {
+        return REWARD_TABLE;
+    }
+
     public int totalRelics() {
         return totalRelics;
     }
@@ -350,9 +390,9 @@ public final class SnakeGame {
     }
 
     public enum FoodType {
-        APPLE(20),
-        GOLDEN_APPLE(30),
-        ENERGY_CRYSTAL(50);
+        APPLE(10),
+        GOLDEN_APPLE(20),
+        ENERGY_CRYSTAL(40);
 
         private final int points;
 
@@ -363,6 +403,9 @@ public final class SnakeGame {
         public int points() {
             return points;
         }
+    }
+
+    public record ItemStackReward(Item item, int amount, int chance, String label) {
     }
 
     public enum Mode {
