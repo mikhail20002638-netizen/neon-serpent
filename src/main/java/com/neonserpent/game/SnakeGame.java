@@ -1,0 +1,313 @@
+package com.neonserpent.game;
+
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+/** Owns the Snake simulation and persistent local leaderboard. */
+public final class SnakeGame {
+    public static final int GRID_WIDTH = 28;
+    public static final int GRID_HEIGHT = 18;
+    private static final long CLIENT_TICK_MILLIS = 50L;
+    private static final SnakeGame INSTANCE = new SnakeGame();
+
+    private final Random random = new Random();
+    private final List<Integer> topScores = new ArrayList<>();
+
+    private List<Cell> snake = new ArrayList<>();
+    private List<Cell> previousSnake = new ArrayList<>();
+    private Cell food;
+    private Direction direction = Direction.RIGHT;
+    private Direction queuedDirection = Direction.RIGHT;
+    private Mode mode = Mode.READY;
+    private int score;
+    private int foodCollected;
+    private int recordedSessionScore;
+    private long accumulatorMillis;
+
+    private SnakeGame() {
+        resetRound();
+    }
+
+    public static SnakeGame get() {
+        return INSTANCE;
+    }
+
+    public void loadRecords() {
+        Path file = scoreFile();
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+
+        topScores.clear();
+        try {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                try {
+                    int value = Integer.parseInt(line.trim());
+                    if (value > 0 && !topScores.contains(value)) {
+                        topScores.add(value);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Ignore malformed lines without losing other valid scores.
+                }
+            }
+            sortAndTrimScores();
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not load scores: " + exception.getMessage());
+        }
+    }
+
+    public void clientTick() {
+        if (mode != Mode.RUNNING) {
+            return;
+        }
+
+        accumulatorMillis += CLIENT_TICK_MILLIS;
+        while (accumulatorMillis >= stepMillis() && mode == Mode.RUNNING) {
+            accumulatorMillis -= stepMillis();
+            moveOneCell();
+        }
+    }
+
+    public void startOrResume() {
+        if (mode == Mode.COMPLETE) {
+            return;
+        }
+        if (mode == Mode.READY || mode == Mode.PAUSED) {
+            previousSnake = new ArrayList<>(snake);
+            accumulatorMillis = 0L;
+            mode = Mode.RUNNING;
+        }
+    }
+
+    public void pause() {
+        if (mode == Mode.RUNNING) {
+            mode = Mode.PAUSED;
+            accumulatorMillis = 0L;
+            recordCurrentScore();
+        }
+    }
+
+    public void newGame() {
+        recordCurrentScore();
+        resetRound();
+        mode = Mode.READY;
+    }
+
+    public void queueDirection(Direction next) {
+        if (next == null || next == direction || next.isOppositeOf(direction)) {
+            return;
+        }
+        queuedDirection = next;
+    }
+
+    private void resetRound() {
+        score = 0;
+        foodCollected = 0;
+        recordedSessionScore = 0;
+        accumulatorMillis = 0L;
+        direction = Direction.RIGHT;
+        queuedDirection = Direction.RIGHT;
+
+        int centerX = GRID_WIDTH / 2;
+        int centerY = GRID_HEIGHT / 2;
+        snake = new ArrayList<>(List.of(
+            new Cell(centerX, centerY),
+            new Cell(centerX - 1, centerY),
+            new Cell(centerX - 2, centerY),
+            new Cell(centerX - 3, centerY),
+            new Cell(centerX - 4, centerY)
+        ));
+        previousSnake = new ArrayList<>(snake);
+        mode = Mode.READY;
+        spawnFood();
+    }
+
+    private void moveOneCell() {
+        previousSnake = new ArrayList<>(snake);
+        direction = queuedDirection;
+
+        Cell head = snake.getFirst();
+        Cell nextHead = new Cell(
+            Math.floorMod(head.x() + direction.dx, GRID_WIDTH),
+            Math.floorMod(head.y() + direction.dy, GRID_HEIGHT)
+        );
+        boolean eating = nextHead.equals(food);
+
+        List<Cell> moved = new ArrayList<>(snake.size() + (eating ? 1 : 0));
+        moved.add(nextHead);
+        int oldSegmentsToKeep = eating ? snake.size() : snake.size() - 1;
+        for (int i = 0; i < oldSegmentsToKeep; i++) {
+            moved.add(snake.get(i));
+        }
+        snake = moved;
+
+        if (eating) {
+            score += 10;
+            foodCollected++;
+            spawnFood();
+        }
+    }
+
+    private void spawnFood() {
+        Set<Cell> occupied = new HashSet<>(snake);
+        List<Cell> freeCells = new ArrayList<>();
+        for (int y = 0; y < GRID_HEIGHT; y++) {
+            for (int x = 0; x < GRID_WIDTH; x++) {
+                Cell cell = new Cell(x, y);
+                if (!occupied.contains(cell)) {
+                    freeCells.add(cell);
+                }
+            }
+        }
+
+        if (freeCells.isEmpty()) {
+            food = null;
+            mode = Mode.COMPLETE;
+            recordCurrentScore();
+        } else {
+            food = freeCells.get(random.nextInt(freeCells.size()));
+        }
+    }
+
+    private long stepMillis() {
+        return Math.max(70L, 165L - (foodCollected / 5L) * 8L);
+    }
+
+    private void recordCurrentScore() {
+        if (score <= 0 || score <= recordedSessionScore) {
+            return;
+        }
+
+        if (recordedSessionScore > 0) {
+            topScores.remove(Integer.valueOf(recordedSessionScore));
+        }
+        if (!topScores.contains(score)) {
+            topScores.add(score);
+        }
+        recordedSessionScore = score;
+        sortAndTrimScores();
+        saveRecords();
+    }
+
+    private void sortAndTrimScores() {
+        topScores.sort(Comparator.reverseOrder());
+        while (topScores.size() > 5) {
+            topScores.removeLast();
+        }
+    }
+
+    private void saveRecords() {
+        Path file = scoreFile();
+        try {
+            Files.createDirectories(file.getParent());
+            List<String> lines = topScores.stream().map(String::valueOf).toList();
+            Files.write(file, lines, StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not save scores: " + exception.getMessage());
+        }
+    }
+
+    private Path scoreFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-scores.txt");
+    }
+
+    /** Interpolation fraction for the currently animated step. */
+    public float interpolation(float partialTick) {
+        double elapsed = accumulatorMillis
+            + Math.max(0.0f, Math.min(1.0f, partialTick)) * CLIENT_TICK_MILLIS;
+        return (float) Math.max(0.0, Math.min(1.0, elapsed / stepMillis()));
+    }
+
+    public List<Cell> snake() {
+        return List.copyOf(snake);
+    }
+
+    public List<Cell> previousSnake() {
+        return List.copyOf(previousSnake);
+    }
+
+    public Cell food() {
+        return food;
+    }
+
+    public int score() {
+        return score;
+    }
+
+    public int bestScore() {
+        int stored = topScores.isEmpty() ? 0 : topScores.getFirst();
+        return Math.max(stored, score);
+    }
+
+    public int foodCollected() {
+        return foodCollected;
+    }
+
+    public int speedLevel() {
+        return 1 + foodCollected / 5;
+    }
+
+    public int snakeLength() {
+        return snake.size();
+    }
+
+    public List<Integer> topScores() {
+        return List.copyOf(topScores);
+    }
+
+    public Mode mode() {
+        return mode;
+    }
+
+    public boolean isRunning() {
+        return mode == Mode.RUNNING;
+    }
+
+    public String statusLabel() {
+        return switch (mode) {
+            case READY -> "READY TO RUN";
+            case RUNNING -> "SYSTEM ONLINE";
+            case PAUSED -> "PAUSED";
+            case COMPLETE -> "MAX SCORE";
+        };
+    }
+
+    public enum Mode {
+        READY,
+        RUNNING,
+        PAUSED,
+        COMPLETE
+    }
+
+    public enum Direction {
+        UP(0, -1),
+        DOWN(0, 1),
+        LEFT(-1, 0),
+        RIGHT(1, 0);
+
+        private final int dx;
+        private final int dy;
+
+        Direction(int dx, int dy) {
+            this.dx = dx;
+            this.dy = dy;
+        }
+
+        public boolean isOppositeOf(Direction other) {
+            return dx + other.dx == 0 && dy + other.dy == 0;
+        }
+    }
+
+    public record Cell(int x, int y) {
+    }
+}
