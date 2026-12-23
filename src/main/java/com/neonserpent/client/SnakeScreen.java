@@ -230,31 +230,31 @@ public final class SnakeScreen extends Screen {
         graphics.fill(x, y, x + w, y + h, 0xFF0A141E);
         graphics.fill(x, y, x + w, y + 1, 0x8838E8D0);
         boolean compact = h < 300 || w < 130;
-        graphics.drawString(font, compact ? "TOP 5" : "TOP 05", x + 12, y + 12, PURPLE, false);
-        if (!compact) {
-            graphics.drawString(font, "PERSONAL RUNS", x + 12, y + 26, MUTED, false);
+        if (compact) {
+            // On shorter windows the reward odds take priority over the leaderboard.
+            // Keep the complete table visible instead of hiding it below the panel.
+            drawRewardTable(graphics, x, y + 5, w, true);
+            return;
         }
 
+        graphics.drawString(font, "TOP 05", x + 12, y + 12, PURPLE, false);
+        graphics.drawString(font, "PERSONAL RUNS", x + 12, y + 26, MUTED, false);
+
         List<Integer> scores = game.topScores();
-        int rowY = y + (compact ? 36 : 54);
-        int rowGap = compact ? 14 : 27;
+        int rowY = y + 54;
+        int rowGap = 27;
         for (int i = 0; i < 5; i++) {
             int rowTop = rowY + i * rowGap;
-            int rowBottom = rowTop + (compact ? 12 : 22);
-            graphics.fill(x + 9, rowTop - (compact ? 1 : 3), x + w - 9, rowBottom,
+            int rowBottom = rowTop + 22;
+            graphics.fill(x + 9, rowTop - 3, x + w - 9, rowBottom,
                 i == 0 ? 0x3328D5C0 : 0x221A3340);
             String place = String.format("%02d", i + 1);
             String value = i < scores.size() ? String.format("%05d", scores.get(i)) : "-----";
-            graphics.drawString(font, place, x + 15, rowTop + (compact ? 1 : 3), i == 0 ? CYAN : MUTED, false);
+            graphics.drawString(font, place, x + 15, rowTop + 3, i == 0 ? CYAN : MUTED, false);
             graphics.drawString(font, value, x + w - font.width(value) - 16,
-                rowTop + (compact ? 1 : 3), i == 0 ? LIME : WHITE, false);
+                rowTop + 3, i == 0 ? LIME : WHITE, false);
         }
-
-        if (!compact) {
-            drawRewardTable(graphics, x, y + 194, w, false);
-        } else if (h >= 210) {
-            drawRewardTable(graphics, x, y + 116, w, true);
-        }
+        drawRewardTable(graphics, x, y + 194, w, false);
     }
 
     private void drawRewardTable(GuiGraphics graphics, int x, int y, int width, boolean compact) {
