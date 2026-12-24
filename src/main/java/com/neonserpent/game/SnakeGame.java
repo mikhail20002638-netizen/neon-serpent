@@ -27,7 +27,7 @@ public final class SnakeGame {
     private final List<Integer> topScores = new ArrayList<>();
     private final List<ItemStackReward> pendingRewards = new ArrayList<>();
     private static final List<ItemStackReward> REWARD_TABLE = List.of(
-        new ItemStackReward(Items.DIAMOND, 5, 18, "5 Diamonds"),
+        new ItemStackReward(Items.DIAMOND, 5, 16, "5 Diamonds"),
         new ItemStackReward(Items.DIAMOND_BLOCK, 1, 9, "Diamond Block"),
         new ItemStackReward(Items.NETHERITE_SCRAP, 2, 12, "2 Netherite Scrap"),
         new ItemStackReward(Items.NETHERITE_INGOT, 1, 8, "Netherite Ingot"),
