@@ -5,6 +5,7 @@ import com.neonserpent.game.SnakeGame.Cell;
 import com.neonserpent.game.SnakeGame.Direction;
 import com.neonserpent.game.SnakeGame.Mode;
 import com.neonserpent.game.SnakeGame.FoodType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -40,6 +41,7 @@ public final class SnakeScreen extends Screen {
     private final SnakeGame game = SnakeGame.get();
     private HitBox startButton = HitBox.EMPTY;
     private HitBox newGameButton = HitBox.EMPTY;
+    private HitBox oddsButton = HitBox.EMPTY;
 
     public SnakeScreen() {
         super(Component.literal("Neon Serpent"));
@@ -53,6 +55,7 @@ public final class SnakeScreen extends Screen {
         Layout layout = calculateLayout();
         startButton = layout.startButton();
         newGameButton = layout.newGameButton();
+        oddsButton = layout.oddsButton();
 
         // Panel frame and dark glass surface.
         graphics.fill(layout.panelX() - 2, layout.panelY() - 2,
@@ -64,9 +67,6 @@ public final class SnakeScreen extends Screen {
 
         drawHeader(graphics, layout);
         drawBoard(graphics, layout, partialTick);
-        if (layout.sidebarWidth() > 0) {
-            drawSidebar(graphics, layout);
-        }
         drawFooter(graphics, layout, mouseX, mouseY);
     }
 
@@ -222,38 +222,6 @@ public final class SnakeScreen extends Screen {
         }
     }
 
-    private void drawSidebar(GuiGraphics graphics, Layout l) {
-        int x = l.sidebarX();
-        int y = l.boardAreaY();
-        int w = l.sidebarWidth();
-        int h = l.boardAreaHeight();
-        graphics.fill(x, y, x + w, y + h, 0xFF0A141E);
-        graphics.fill(x, y, x + w, y + 1, 0x8838E8D0);
-        // The odds panel is deliberately placed to the LEFT of the snake board.
-        drawRewardTable(graphics, x, y + 5, w, true, h);
-    }
-
-    private void drawRewardTable(GuiGraphics graphics, int x, int y, int width, boolean compact, int availableHeight) {
-        graphics.fill(x + 8, y, x + width - 8, y + 1, 0x5538E8D0);
-        graphics.drawString(font, "REWARD ODDS", x + 10, y + 4, CYAN, false);
-        int count = SnakeGame.rewardTable().size();
-        int rowHeight = Math.max(6, Math.min(9, (availableHeight - 28) / Math.max(1, count)));
-        int startY = y + 17;
-        for (int i = 0; i < count; i++) {
-            var reward = SnakeGame.rewardTable().get(i);
-            int rowY = startY + i * rowHeight;
-            String label = reward.label();
-            String chance = reward.chance() + "%";
-            graphics.drawString(font, label, x + 10, rowY, i == 6 ? PURPLE : WHITE, false);
-            graphics.drawString(font, chance, x + width - font.width(chance) - 10, rowY, LIME, false);
-        }
-    }
-
-    private void drawInfo(GuiGraphics graphics, String label, String value, int x, int y, int color) {
-        graphics.drawString(font, label, x, y, MUTED, false);
-        graphics.drawString(font, value, x + 76, y, color, false);
-    }
-
     private void drawFooter(GuiGraphics graphics, Layout l, int mouseX, int mouseY) {
         int y = l.panelY() + l.panelHeight() - 49;
         graphics.fill(l.panelX() + 20, y - 10, l.panelX() + l.panelWidth() - 20,
@@ -261,16 +229,11 @@ public final class SnakeScreen extends Screen {
 
         boolean startHover = startButton.contains(mouseX, mouseY);
         boolean newHover = newGameButton.contains(mouseX, mouseY);
+        boolean oddsHover = oddsButton.contains(mouseX, mouseY);
         drawButton(graphics, startButton, game.isRunning() ? "RUNNING" : "START / RESUME",
             startHover, CYAN, game.isRunning());
         drawButton(graphics, newGameButton, "NEW GAME", newHover, PURPLE, false);
-
-        if (l.panelWidth() >= 500) {
-            String status = game.statusLabel();
-            int labelX = newGameButton.x() + newGameButton.width() + 12;
-            graphics.drawString(font, status, labelX, y + 2,
-                game.isRunning() ? LIME : MUTED, false);
-        }
+        drawButton(graphics, oddsButton, "ODDS", oddsHover, LIME, false);
         if (l.panelWidth() >= 350) {
             String esc = l.panelWidth() < 560 ? "ESC" : "ESC  PAUSE";
             graphics.drawString(font, esc,
@@ -301,10 +264,9 @@ public final class SnakeScreen extends Screen {
         int panelX = (width - panelWidth) / 2;
         int panelY = (height - panelHeight) / 2;
 
-        int sidebarWidth = panelWidth >= 360 ? Math.min(176, panelWidth / 3) : 0;
-        int boardAreaX = panelX + 20 + (sidebarWidth > 0 ? sidebarWidth + 16 : 0);
+        int boardAreaX = panelX + 20;
         int boardAreaY = panelY + 68;
-        int boardAreaWidth = Math.max(28, panelWidth - 60 - sidebarWidth);
+        int boardAreaWidth = Math.max(28, panelWidth - 40);
         int boardAreaHeight = Math.max(18, panelHeight - 142);
         int cell = Math.max(1, Math.min(18, Math.min(
             boardAreaWidth / SnakeGame.GRID_WIDTH,
@@ -314,22 +276,22 @@ public final class SnakeScreen extends Screen {
         int boardHeight = cell * SnakeGame.GRID_HEIGHT;
         int boardX = boardAreaX + (boardAreaWidth - boardWidth) / 2;
         int boardY = boardAreaY + (boardAreaHeight - boardHeight) / 2;
-        int sidebarX = panelX + 20;
-
         int controlWidth = Math.max(1, panelWidth - 44);
-        int gap = 8;
-        int startWidth = Math.min(150, Math.max(72, (controlWidth - gap) * 55 / 100));
-        int newWidth = Math.min(132, Math.max(64, controlWidth - startWidth - gap));
-        if (startWidth + newWidth + gap > controlWidth) {
-            startWidth = Math.max(1, controlWidth - gap - newWidth);
-        }
+        int gap = 6;
+        int usable = Math.max(1, controlWidth - gap * 2);
+        int startWidth = Math.min(136, usable * 40 / 100);
+        int newWidth = Math.min(112, usable * 31 / 100);
+        int oddsWidth = Math.max(1, usable - startWidth - newWidth);
         int startX = panelX + 22;
         int freshX = startX + startWidth + gap;
-        HitBox start = new HitBox(startX, panelY + panelHeight - 43, startWidth, 28);
-        HitBox fresh = new HitBox(freshX, panelY + panelHeight - 43, newWidth, 28);
+        int oddsX = freshX + newWidth + gap;
+        int buttonY = panelY + panelHeight - 43;
+        HitBox start = new HitBox(startX, buttonY, startWidth, 28);
+        HitBox fresh = new HitBox(freshX, buttonY, newWidth, 28);
+        HitBox odds = new HitBox(oddsX, buttonY, oddsWidth, 28);
         return new Layout(panelX, panelY, panelWidth, panelHeight,
             boardAreaY, boardAreaHeight, boardX, boardY, boardWidth, boardHeight,
-            cell, sidebarX, sidebarWidth, start, fresh);
+            cell, start, fresh, odds);
     }
 
     @Override
@@ -342,6 +304,10 @@ public final class SnakeScreen extends Screen {
             }
             if (layout.newGameButton().contains(click.x(), click.y())) {
                 game.newGame();
+                return true;
+            }
+            if (layout.oddsButton().contains(click.x(), click.y())) {
+                Minecraft.getInstance().setScreen(new RewardOddsScreen(this));
                 return true;
             }
         }
@@ -408,10 +374,9 @@ public final class SnakeScreen extends Screen {
         int boardWidth,
         int boardHeight,
         int cellSize,
-        int sidebarX,
-        int sidebarWidth,
         HitBox startButton,
-        HitBox newGameButton
+        HitBox newGameButton,
+        HitBox oddsButton
     ) {
     }
 }
