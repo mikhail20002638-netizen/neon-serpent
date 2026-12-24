@@ -202,20 +202,32 @@ public final class SnakeScreen extends Screen {
     private void drawBoardOverlay(GuiGraphics graphics, Layout l) {
         graphics.fill(l.boardX() + 3, l.boardY() + 3,
             l.boardX() + l.boardWidth() - 3, l.boardY() + l.boardHeight() - 3, 0x99030B12);
+
+        int centerX = l.boardX() + l.boardWidth() / 2;
+        int centerY = l.boardY() + l.boardHeight() / 2;
+        if (game.mode() == Mode.GAME_OVER) {
+            graphics.drawCenteredString(font, "GAME OVER", centerX, centerY - 24, 0xFFFF627A);
+            graphics.drawCenteredString(font, "YOU HIT THE WALL", centerX, centerY - 7, WHITE);
+            graphics.drawCenteredString(font, "FINAL SCORE: " + game.score(), centerX, centerY + 9, LIME);
+            if (l.boardWidth() >= 300) {
+                graphics.drawCenteredString(font, "PRESS NEW GAME TO TRY AGAIN",
+                    centerX, centerY + 25, MUTED);
+            }
+            return;
+        }
+
         String title = switch (game.mode()) {
             case READY -> "PRESS START";
             case PAUSED -> "SESSION PAUSED";
             case COMPLETE -> "MAX SCORE REACHED";
-            case RUNNING -> "";
+            case RUNNING, GAME_OVER -> "";
         };
         String subtitle = switch (game.mode()) {
             case READY -> "Your run is waiting for you.";
             case PAUSED -> "Your progress is safe. Resume when ready.";
             case COMPLETE -> "Every cell has been claimed. Excellent run.";
-            case RUNNING -> "";
+            case RUNNING, GAME_OVER -> "";
         };
-        int centerX = l.boardX() + l.boardWidth() / 2;
-        int centerY = l.boardY() + l.boardHeight() / 2;
         graphics.drawCenteredString(font, title, centerX, centerY - 12, CYAN);
         if (l.boardWidth() >= 300) {
             graphics.drawCenteredString(font, subtitle, centerX, centerY + 5, WHITE);
@@ -230,8 +242,16 @@ public final class SnakeScreen extends Screen {
         boolean startHover = startButton.contains(mouseX, mouseY);
         boolean newHover = newGameButton.contains(mouseX, mouseY);
         boolean oddsHover = oddsButton.contains(mouseX, mouseY);
-        drawButton(graphics, startButton, game.isRunning() ? "RUNNING" : "START / RESUME",
-            startHover, CYAN, game.isRunning());
+        String startLabel = switch (game.mode()) {
+            case READY -> "START";
+            case RUNNING -> "RUNNING";
+            case PAUSED -> "RESUME";
+            case COMPLETE -> "COMPLETE";
+            case GAME_OVER -> "GAME OVER";
+        };
+        boolean canStart = game.mode() == Mode.READY || game.mode() == Mode.PAUSED;
+        drawButton(graphics, startButton, startLabel,
+            startHover && canStart, canStart ? CYAN : MUTED, game.isRunning());
         drawButton(graphics, newGameButton, "NEW GAME", newHover, PURPLE, false);
         drawButton(graphics, oddsButton, "ODDS", oddsHover, LIME, false);
     }
