@@ -261,9 +261,14 @@ public final class SnakeGame {
         } else {
             food = freeCells.get(random.nextInt(freeCells.size()));
             int roll = random.nextInt(100);
-            foodType = roll < 60 ? FoodType.APPLE
-                : roll < 90 ? FoodType.GOLDEN_APPLE
-                : FoodType.ENERGY_CRYSTAL;
+            int cumulativeChance = 0;
+            for (FoodType candidate : FoodType.values()) {
+                cumulativeChance += candidate.spawnChance();
+                if (roll < cumulativeChance) {
+                    foodType = candidate;
+                    break;
+                }
+            }
         }
     }
 
@@ -436,18 +441,24 @@ public final class SnakeGame {
     }
 
     public enum FoodType {
-        APPLE(10),
-        GOLDEN_APPLE(20),
-        ENERGY_CRYSTAL(40);
+        APPLE(10, 65),
+        GOLDEN_APPLE(20, 25),
+        ENERGY_CRYSTAL(40, 10);
 
         private final int points;
+        private final int spawnChance;
 
-        FoodType(int points) {
+        FoodType(int points, int spawnChance) {
             this.points = points;
+            this.spawnChance = spawnChance;
         }
 
         public int points() {
             return points;
+        }
+
+        public int spawnChance() {
+            return spawnChance;
         }
     }
 
