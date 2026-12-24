@@ -301,7 +301,7 @@ public final class SnakeScreen extends Screen {
         int panelX = (width - panelWidth) / 2;
         int panelY = (height - panelHeight) / 2;
 
-        int sidebarWidth = panelWidth >= 390 ? Math.min(176, panelWidth / 3) : 0;
+        int sidebarWidth = panelWidth >= 360 ? Math.min(176, panelWidth / 3) : 0;
         int boardAreaX = panelX + 20 + (sidebarWidth > 0 ? sidebarWidth + 16 : 0);
         int boardAreaY = panelY + 68;
         int boardAreaWidth = Math.max(28, panelWidth - 60 - sidebarWidth);
