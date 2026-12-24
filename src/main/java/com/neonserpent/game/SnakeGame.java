@@ -27,16 +27,26 @@ public final class SnakeGame {
     private final List<Integer> topScores = new ArrayList<>();
     private final List<ItemStackReward> pendingRewards = new ArrayList<>();
     private static final List<ItemStackReward> REWARD_TABLE = List.of(
-        new ItemStackReward(Items.DIAMOND, 5, 24, "5 Diamonds"),
-        new ItemStackReward(Items.DIAMOND_BLOCK, 1, 8, "Diamond Block"),
-        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 20, "2 Netherite Scrap"),
-        new ItemStackReward(Items.NETHERITE_INGOT, 1, 12, "Netherite Ingot"),
-        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 8, "Netherite Upgrade"),
-        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 5, "Totem of Undying"),
+        new ItemStackReward(Items.DIAMOND, 5, 18, "5 Diamonds"),
+        new ItemStackReward(Items.DIAMOND_BLOCK, 1, 9, "Diamond Block"),
+        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 12, "2 Netherite Scrap"),
+        new ItemStackReward(Items.NETHERITE_INGOT, 1, 8, "Netherite Ingot"),
+        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 5, "Netherite Upgrade"),
+        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 4, "Totem of Undying"),
         new ItemStackReward(Items.ELYTRA, 1, 1, "Elytra"),
         new ItemStackReward(Items.BEACON, 1, 2, "Beacon"),
         new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 5, "Enchanted Golden Apple"),
-        new ItemStackReward(Items.ENDER_CHEST, 1, 15, "Ender Chest")
+        new ItemStackReward(Items.ENDER_CHEST, 1, 8, "Ender Chest"),
+        new ItemStackReward(Items.SHULKER_BOX, 1, 5, "Shulker Box"),
+        new ItemStackReward(Items.ANCIENT_DEBRIS, 2, 5, "2 Ancient Debris"),
+        new ItemStackReward(Items.NETHERITE_BLOCK, 1, 1, "Netherite Block"),
+        new ItemStackReward(Items.DIAMOND_SWORD, 1, 5, "Diamond Sword"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 8, 5, "8 Golden Carrots"),
+        new ItemStackReward(Items.HEART_OF_THE_SEA, 1, 3, "Heart of the Sea"),
+        new ItemStackReward(Items.CONDUIT, 1, 2, "Conduit"),
+        new ItemStackReward(Items.DRAGON_EGG, 1, 1, "Dragon Egg"),
+        new ItemStackReward(Items.TRIDENT, 1, 2, "Trident"),
+        new ItemStackReward(Items.MACE, 1, 1, "Mace")
     );
 
     private List<Cell> snake = new ArrayList<>();
