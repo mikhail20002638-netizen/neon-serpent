@@ -229,46 +229,23 @@ public final class SnakeScreen extends Screen {
         int h = l.boardAreaHeight();
         graphics.fill(x, y, x + w, y + h, 0xFF0A141E);
         graphics.fill(x, y, x + w, y + 1, 0x8838E8D0);
-        boolean compact = h < 300 || w < 130;
-        if (compact) {
-            // On shorter windows the reward odds take priority over the leaderboard.
-            // Keep the complete table visible instead of hiding it below the panel.
-            drawRewardTable(graphics, x, y + 5, w, true);
-            return;
-        }
-
-        graphics.drawString(font, "TOP 05", x + 12, y + 12, PURPLE, false);
-        graphics.drawString(font, "PERSONAL RUNS", x + 12, y + 26, MUTED, false);
-
-        List<Integer> scores = game.topScores();
-        int rowY = y + 54;
-        int rowGap = 27;
-        for (int i = 0; i < 5; i++) {
-            int rowTop = rowY + i * rowGap;
-            int rowBottom = rowTop + 22;
-            graphics.fill(x + 9, rowTop - 3, x + w - 9, rowBottom,
-                i == 0 ? 0x3328D5C0 : 0x221A3340);
-            String place = String.format("%02d", i + 1);
-            String value = i < scores.size() ? String.format("%05d", scores.get(i)) : "-----";
-            graphics.drawString(font, place, x + 15, rowTop + 3, i == 0 ? CYAN : MUTED, false);
-            graphics.drawString(font, value, x + w - font.width(value) - 16,
-                rowTop + 3, i == 0 ? LIME : WHITE, false);
-        }
-        drawRewardTable(graphics, x, y + 194, w, false);
+        // The odds panel is deliberately placed to the LEFT of the snake board.
+        drawRewardTable(graphics, x, y + 5, w, true, h);
     }
 
-    private void drawRewardTable(GuiGraphics graphics, int x, int y, int width, boolean compact) {
-        graphics.fill(x + 10, y, x + width - 10, y + 1, 0x5538E8D0);
-        graphics.drawString(font, "REWARD DROP CHANCES", x + 12, y + 5, CYAN, false);
-        int rowHeight = compact ? 8 : 11;
-        int startY = y + (compact ? 17 : 19);
-        for (int i = 0; i < SnakeGame.rewardTable().size(); i++) {
+    private void drawRewardTable(GuiGraphics graphics, int x, int y, int width, boolean compact, int availableHeight) {
+        graphics.fill(x + 8, y, x + width - 8, y + 1, 0x5538E8D0);
+        graphics.drawString(font, "REWARD ODDS", x + 10, y + 4, CYAN, false);
+        int count = SnakeGame.rewardTable().size();
+        int rowHeight = Math.max(6, Math.min(9, (availableHeight - 28) / Math.max(1, count)));
+        int startY = y + 17;
+        for (int i = 0; i < count; i++) {
             var reward = SnakeGame.rewardTable().get(i);
             int rowY = startY + i * rowHeight;
             String label = reward.label();
             String chance = reward.chance() + "%";
-            graphics.drawString(font, label, x + 12, rowY, i == 6 ? PURPLE : WHITE, false);
-            graphics.drawString(font, chance, x + width - font.width(chance) - 12, rowY, LIME, false);
+            graphics.drawString(font, label, x + 10, rowY, i == 6 ? PURPLE : WHITE, false);
+            graphics.drawString(font, chance, x + width - font.width(chance) - 10, rowY, LIME, false);
         }
     }
 
@@ -325,7 +302,7 @@ public final class SnakeScreen extends Screen {
         int panelY = (height - panelHeight) / 2;
 
         int sidebarWidth = panelWidth >= 390 ? Math.min(176, panelWidth / 3) : 0;
-        int boardAreaX = panelX + 20;
+        int boardAreaX = panelX + 20 + (sidebarWidth > 0 ? sidebarWidth + 16 : 0);
         int boardAreaY = panelY + 68;
         int boardAreaWidth = Math.max(28, panelWidth - 60 - sidebarWidth);
         int boardAreaHeight = Math.max(18, panelHeight - 142);
@@ -337,7 +314,7 @@ public final class SnakeScreen extends Screen {
         int boardHeight = cell * SnakeGame.GRID_HEIGHT;
         int boardX = boardAreaX + (boardAreaWidth - boardWidth) / 2;
         int boardY = boardAreaY + (boardAreaHeight - boardHeight) / 2;
-        int sidebarX = panelX + panelWidth - sidebarWidth - 20;
+        int sidebarX = panelX + 20;
 
         int controlWidth = Math.max(1, panelWidth - 44);
         int gap = 8;
