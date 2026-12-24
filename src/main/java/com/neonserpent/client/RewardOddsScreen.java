@@ -50,16 +50,55 @@ public final class RewardOddsScreen extends Screen {
         graphics.fill(panelX + 1, panelY + 1, panelX + panelWidth - 1, panelY + panelHeight - 1, INNER);
 
         List<ItemStackReward> rewards = SnakeGame.rewardTable();
-        graphics.drawString(font, "REWARD DROP RATES", panelX + 18, panelY + 9, CYAN, false);
-        graphics.drawString(font, "All 20 rewards  |  total chance: 100%", panelX + 18, panelY + 23, MUTED, false);
-        graphics.fill(panelX + 16, panelY + 39, panelX + panelWidth - 16, panelY + 40, 0x8838E8D0);
-
         int left = panelX + 16;
+
+        // Food that appears directly on the playfield has its own spawn-rate section.
+        graphics.drawString(font, "FIELD FOOD SPAWN", panelX + 18, panelY + 8, CYAN, false);
+        int foodHeaderY = panelY + 21;
+        int foodPointsCenter = panelX + panelWidth - 90;
+        int foodChanceCenter = panelX + panelWidth - 39;
+        graphics.fill(left, foodHeaderY - 3, panelX + panelWidth - 16, foodHeaderY + 11, 0xFF1B3040);
+        graphics.drawString(font, "ITEM", left + 30, foodHeaderY, WHITE, false);
+        graphics.drawCenteredString(font, "POINTS", foodPointsCenter, foodHeaderY, PURPLE);
+        graphics.drawCenteredString(font, "SPAWN", foodChanceCenter, foodHeaderY, LIME);
+
+        SnakeGame.FoodType[] foodTypes = SnakeGame.FoodType.values();
+        int foodRowsY = panelY + 36;
+        for (int i = 0; i < foodTypes.length; i++) {
+            SnakeGame.FoodType type = foodTypes[i];
+            int rowY = foodRowsY + i * 12;
+            graphics.fill(left, rowY, panelX + panelWidth - 16, rowY + 11,
+                (i & 1) == 0 ? 0x55304759 : 0x33203343);
+
+            ItemStack icon = switch (type) {
+                case APPLE -> net.minecraft.world.item.Items.APPLE.getDefaultInstance();
+                case GOLDEN_APPLE -> net.minecraft.world.item.Items.GOLDEN_APPLE.getDefaultInstance();
+                case ENERGY_CRYSTAL -> net.minecraft.world.item.Items.END_CRYSTAL.getDefaultInstance();
+            };
+            Matrix3x2fStack foodPose = graphics.pose();
+            foodPose.pushMatrix();
+            foodPose.translate(left + 7, rowY + 1);
+            foodPose.scale(0.65f, 0.65f);
+            graphics.renderFakeItem(icon, 0, 0);
+            foodPose.popMatrix();
+
+            int foodNameWidth = Math.max(24, foodPointsCenter - 25 - (left + 30));
+            String foodName = fitText(icon.getHoverName().getString(), foodNameWidth);
+            graphics.drawString(font, foodName, left + 30, rowY + 2, WHITE, false);
+            graphics.drawCenteredString(font, "+" + type.points(), foodPointsCenter, rowY + 2, PURPLE);
+            graphics.fill(panelX + panelWidth - 63, rowY + 1, panelX + panelWidth - 17, rowY + 11,
+                0x4438E8D0);
+            graphics.drawCenteredString(font, type.spawnChance() + "%", foodChanceCenter, rowY + 2, LIME);
+        }
+
+        graphics.fill(left, panelY + 74, panelX + panelWidth - 16, panelY + 75, 0x8838E8D0);
+        graphics.drawString(font, "MILESTONE REWARDS", panelX + 18, panelY + 79, CYAN, false);
+
         int amountRight = panelX + panelWidth - 112;
         int chanceRight = panelX + panelWidth - 20;
         int amountCenter = (panelX + panelWidth - 180 + amountRight) / 2;
         int chanceCenter = (panelX + panelWidth - 102 + chanceRight) / 2;
-        int headerY = panelY + 47;
+        int headerY = panelY + 93;
         graphics.fill(left, headerY - 3, panelX + panelWidth - 16, headerY + 12, 0xFF1B3040);
         graphics.drawString(font, "ITEM", left + 30, headerY, WHITE, false);
         graphics.drawCenteredString(font, "COUNT", amountCenter, headerY, PURPLE);
