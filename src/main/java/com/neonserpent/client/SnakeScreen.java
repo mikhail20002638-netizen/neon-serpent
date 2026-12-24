@@ -234,11 +234,6 @@ public final class SnakeScreen extends Screen {
             startHover, CYAN, game.isRunning());
         drawButton(graphics, newGameButton, "NEW GAME", newHover, PURPLE, false);
         drawButton(graphics, oddsButton, "ODDS", oddsHover, LIME, false);
-        if (l.panelWidth() >= 350) {
-            String esc = l.panelWidth() < 560 ? "ESC" : "ESC  PAUSE";
-            graphics.drawString(font, esc,
-                l.panelX() + l.panelWidth() - font.width(esc) - 22, y + 18, MUTED, false);
-        }
     }
 
     private void drawButton(GuiGraphics graphics, HitBox box, String label,
