@@ -108,7 +108,7 @@ public final class SnakeGame {
     }
 
     public void startOrResume() {
-        if (mode == Mode.COMPLETE) {
+        if (mode == Mode.COMPLETE || mode == Mode.GAME_OVER) {
             return;
         }
         if (mode == Mode.READY || mode == Mode.PAUSED) {
@@ -164,20 +164,55 @@ public final class SnakeGame {
     }
 
     private void moveOneCell() {
-        previousSnake = new ArrayList<>(snake);
         direction = queuedDirection;
 
         Cell head = snake.getFirst();
         Cell nextHead = new Cell(
-            Math.floorMod(head.x() + direction.dx, GRID_WIDTH),
-            Math.floorMod(head.y() + direction.dy, GRID_HEIGHT)
+            head.x() + direction.dx,
+            head.y() + direction.dy
         );
+
+        // Hitting the edge ends the run instead of wrapping to the opposite side.
+        if (nextHead.x() < 0 || nextHead.x() >= GRID_WIDTH
+            || nextHead.y() < 0 || nextHead.y() >= GRID_HEIGHT) {
+            previousSnake = new ArrayList<>(snake);
+            accumulatorMillis = 0L;
+            mode = Mode.GAME_OVER;
+            recordCurrentScore();
+            return;
+        }
+
         boolean eating = nextHead.equals(food);
         FoodType collectedType = eating ? foodType : null;
+        int oldSegmentsToKeep = eating ? snake.size() : snake.size() - 1;
 
+        // A self-hit costs body blocks, never points. The tail is cut back far
+        // enough to leave a valid, non-overlapping snake behind the new head.
+        int hitSegment = -1;
+        for (int i = 1; i < oldSegmentsToKeep; i++) {
+            if (nextHead.equals(snake.get(i))) {
+                hitSegment = i;
+                break;
+            }
+        }
+
+        if (hitSegment >= 0) {
+            int segmentsToKeep = Math.min(hitSegment, Math.max(1, snake.size() - 2));
+            List<Cell> shortened = new ArrayList<>(segmentsToKeep + 1);
+            shortened.add(nextHead);
+            for (int i = 0; i < segmentsToKeep; i++) {
+                shortened.add(snake.get(i));
+            }
+            snake = shortened;
+            // Keep the new shape stable rather than interpolating through the
+            // body section that was removed.
+            previousSnake = new ArrayList<>(snake);
+            return;
+        }
+
+        previousSnake = new ArrayList<>(snake);
         List<Cell> moved = new ArrayList<>(snake.size() + (eating ? 1 : 0));
         moved.add(nextHead);
-        int oldSegmentsToKeep = eating ? snake.size() : snake.size() - 1;
         for (int i = 0; i < oldSegmentsToKeep; i++) {
             moved.add(snake.get(i));
         }
@@ -396,6 +431,7 @@ public final class SnakeGame {
             case RUNNING -> "SYSTEM ONLINE";
             case PAUSED -> "PAUSED";
             case COMPLETE -> "MAX SCORE";
+            case GAME_OVER -> "GAME OVER";
         };
     }
 
@@ -422,7 +458,8 @@ public final class SnakeGame {
         READY,
         RUNNING,
         PAUSED,
-        COMPLETE
+        COMPLETE,
+        GAME_OVER
     }
 
     public enum Direction {
