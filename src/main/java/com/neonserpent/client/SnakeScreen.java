@@ -195,7 +195,7 @@ public final class SnakeScreen extends Screen {
             int color = shimmer > 0.8f ? LIME : CYAN;
             String points = "+" + game.scorePopupPoints();
             int textWidth = font.width(points);
-            int popupY = centerY - 38;
+            int popupY = centerY - 52; // Keep score text higher, away from the snake's main path.
             graphics.fill(centerX - textWidth / 2 - 12, popupY - 6,
                 centerX + textWidth / 2 + 12, popupY + 13, 0xBB071722);
             graphics.fill(centerX - textWidth / 2 - 12, popupY - 6,
@@ -214,7 +214,7 @@ public final class SnakeScreen extends Screen {
             int boxWidth = Math.min(l.boardWidth() - 12, font.width(reward) + 28);
             if (boxWidth > 40) {
                 int x = centerX - boxWidth / 2;
-                int y = l.boardY() + 10;
+                int y = l.boardY(); // Lift reward banner toward the unused space above the field.
                 int pulse = (int) (Math.sin(now / 120_000_000.0) * 20 + 20);
                 int glow = 0xAA;
                 graphics.fill(x - 3, y - 5, x + boxWidth + 3, y + 22, 0xCC11182A);
