@@ -21,6 +21,7 @@ public final class SnakeGame {
     public static final int GRID_HEIGHT = 18;
     private static final long CLIENT_TICK_MILLIS = 50L;
     private static final long COMBO_WINDOW_MILLIS = 4_000L;
+    private static final long SPECIAL_FOOD_LIFETIME_MILLIS = 10_000L;
     private static final long REWARD_NOTIFICATION_NANOS = 3_500_000_000L;
     private static final SnakeGame INSTANCE = new SnakeGame();
 
@@ -101,7 +102,10 @@ public final class SnakeGame {
     private List<Cell> snake = new ArrayList<>();
     private List<Cell> previousSnake = new ArrayList<>();
     private Cell food;
+    private Cell hazardBlock;
     private FoodType foodType = FoodType.APPLE;
+    private long specialFoodRemainingMillis;
+    private GameOverReason gameOverReason = GameOverReason.WALL;
     private Direction direction = Direction.RIGHT;
     private Direction queuedDirection = Direction.RIGHT;
     private Mode mode = Mode.READY;
@@ -158,6 +162,17 @@ public final class SnakeGame {
             }
         }
 
+        if (specialFoodRemainingMillis > 0L) {
+            specialFoodRemainingMillis = Math.max(0L,
+                specialFoodRemainingMillis - CLIENT_TICK_MILLIS);
+            if (specialFoodRemainingMillis == 0L) {
+                // The +40 crystal and its adjacent danger block expire together.
+                food = null;
+                hazardBlock = null;
+                spawnFood();
+            }
+        }
+
         accumulatorMillis += CLIENT_TICK_MILLIS;
         while (accumulatorMillis >= stepMillis() && mode == Mode.RUNNING) {
             accumulatorMillis -= stepMillis();
@@ -206,6 +221,9 @@ public final class SnakeGame {
         accumulatorMillis = 0L;
         comboWindowMillis = 0L;
         comboActive = false;
+        specialFoodRemainingMillis = 0L;
+        hazardBlock = null;
+        gameOverReason = GameOverReason.WALL;
         direction = Direction.RIGHT;
         queuedDirection = Direction.RIGHT;
 
@@ -239,6 +257,22 @@ public final class SnakeGame {
             accumulatorMillis = 0L;
             comboWindowMillis = 0L;
             comboActive = false;
+            specialFoodRemainingMillis = 0L;
+            hazardBlock = null;
+            gameOverReason = GameOverReason.WALL;
+            mode = Mode.GAME_OVER;
+            recordCurrentScore();
+            return;
+        }
+
+        if (nextHead.equals(hazardBlock)) {
+            previousSnake = new ArrayList<>(snake);
+            accumulatorMillis = 0L;
+            comboWindowMillis = 0L;
+            comboActive = false;
+            specialFoodRemainingMillis = 0L;
+            hazardBlock = null;
+            gameOverReason = GameOverReason.HAZARD;
             mode = Mode.GAME_OVER;
             recordCurrentScore();
             return;
@@ -321,22 +355,63 @@ public final class SnakeGame {
             }
         }
 
+        hazardBlock = null;
+        specialFoodRemainingMillis = 0L;
         if (freeCells.isEmpty()) {
             food = null;
             mode = Mode.COMPLETE;
             recordCurrentScore();
-        } else {
-            food = freeCells.get(random.nextInt(freeCells.size()));
-            int roll = random.nextInt(100);
-            int cumulativeChance = 0;
-            for (FoodType candidate : FoodType.values()) {
-                cumulativeChance += candidate.spawnChance();
-                if (roll < cumulativeChance) {
-                    foodType = candidate;
-                    break;
+            return;
+        }
+
+        int roll = random.nextInt(100);
+        int cumulativeChance = 0;
+        FoodType selectedType = FoodType.APPLE;
+        for (FoodType candidate : FoodType.values()) {
+            cumulativeChance += candidate.spawnChance();
+            if (roll < cumulativeChance) {
+                selectedType = candidate;
+                break;
+            }
+        }
+
+        // A special crystal must always have a free neighbouring hazard cell.
+        // If the board is too crowded to place one, this spawn becomes a golden apple.
+        List<Cell> spawnCandidates = freeCells;
+        if (selectedType == FoodType.ENERGY_CRYSTAL) {
+            List<Cell> crystalCandidates = freeCells.stream()
+                .filter(cell -> !getFreeAdjacentCells(cell, occupied).isEmpty())
+                .toList();
+            if (crystalCandidates.isEmpty()) {
+                selectedType = FoodType.GOLDEN_APPLE;
+            } else {
+                spawnCandidates = crystalCandidates;
+            }
+        }
+
+        food = spawnCandidates.get(random.nextInt(spawnCandidates.size()));
+        foodType = selectedType;
+        if (foodType == FoodType.ENERGY_CRYSTAL) {
+            List<Cell> adjacentCells = getFreeAdjacentCells(food, occupied);
+            hazardBlock = adjacentCells.get(random.nextInt(adjacentCells.size()));
+            specialFoodRemainingMillis = SPECIAL_FOOD_LIFETIME_MILLIS;
+        }
+    }
+
+    private List<Cell> getFreeAdjacentCells(Cell cell, Set<Cell> occupied) {
+        List<Cell> adjacent = new ArrayList<>(4);
+        int[][] offsets = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (int[] offset : offsets) {
+            int x = cell.x() + offset[0];
+            int y = cell.y() + offset[1];
+            if (x >= 0 && x < GRID_WIDTH && y >= 0 && y < GRID_HEIGHT) {
+                Cell candidate = new Cell(x, y);
+                if (!occupied.contains(candidate) && !candidate.equals(food)) {
+                    adjacent.add(candidate);
                 }
             }
         }
+        return adjacent;
     }
 
     private long stepMillis() {
@@ -428,6 +503,18 @@ public final class SnakeGame {
 
     public FoodType foodType() {
         return foodType;
+    }
+
+    public Cell hazardBlock() {
+        return hazardBlock;
+    }
+
+    public long specialFoodRemainingMillis() {
+        return specialFoodRemainingMillis;
+    }
+
+    public GameOverReason gameOverReason() {
+        return gameOverReason;
     }
 
     public int score() {
@@ -551,6 +638,11 @@ public final class SnakeGame {
         PAUSED,
         COMPLETE,
         GAME_OVER
+    }
+
+    public enum GameOverReason {
+        WALL,
+        HAZARD
     }
 
     public enum Direction {
