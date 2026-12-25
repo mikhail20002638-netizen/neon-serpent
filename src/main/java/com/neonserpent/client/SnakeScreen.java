@@ -38,6 +38,7 @@ public final class SnakeScreen extends Screen {
     private static final ItemStack GOLDEN_APPLE_ITEM = Items.GOLDEN_APPLE.getDefaultInstance();
     private static final ItemStack ENERGY_CRYSTAL_ITEM = Items.END_CRYSTAL.getDefaultInstance();
     private static final ItemStack HAZARD_BLOCK_ITEM = Blocks.MAGMA_BLOCK.asItem().getDefaultInstance();
+    private static final ItemStack BOSS_PROJECTILE_ITEM = Items.FIRE_CHARGE.getDefaultInstance();
     private static final ItemStack RELIC_ITEM = Items.NETHER_STAR.getDefaultInstance();
     private static final ItemStack IRON_INGOT_ITEM = Items.IRON_INGOT.getDefaultInstance();
     private static final ItemStack REDSTONE_ITEM = Items.REDSTONE.getDefaultInstance();
@@ -77,6 +78,7 @@ public final class SnakeScreen extends Screen {
         drawHeader(graphics, layout);
         drawBoard(graphics, layout, partialTick);
         drawCraftingGuide(graphics, layout);
+        drawBossWaveStatus(graphics, layout);
         drawFooter(graphics, layout, mouseX, mouseY);
         drawNewSkinNotice(graphics, layout);
     }
@@ -240,6 +242,7 @@ public final class SnakeScreen extends Screen {
         }
 
         drawSnake(graphics, l, partialTick);
+        drawBossProjectiles(graphics, l);
         drawGameplayEffects(graphics, l);
 
         // Tiny corner markers keep the playfield framed without distracting from play.
@@ -310,6 +313,47 @@ public final class SnakeScreen extends Screen {
             shortened = shortened.substring(0, shortened.length() - 1);
         }
         return shortened.isEmpty() ? value : shortened + "...";
+    }
+
+
+    private void drawBossProjectiles(GuiGraphics graphics, Layout l) {
+        if (!game.bossWaveActive()) {
+            return;
+        }
+
+        long now = System.nanoTime();
+        for (Cell projectile : game.bossProjectiles()) {
+            int px = l.boardX() + projectile.x() * l.cellSize();
+            int py = l.boardY() + projectile.y() * l.cellSize();
+            float pulse = 0.78f + (float) Math.sin(now / 65_000_000.0) * 0.18f;
+            int inset = Math.max(1, Math.round((1.0f - pulse) * l.cellSize()));
+            graphics.fill(px - inset, py - inset,
+                px + l.cellSize() + inset, py + l.cellSize() + inset, 0xCCFF4C36);
+            drawBlock(graphics, BOSS_PROJECTILE_ITEM, px, py, l.cellSize(), pulse);
+        }
+    }
+
+    private void drawBossWaveStatus(GuiGraphics graphics, Layout l) {
+        if (!game.bossWarningActive() && !game.bossWaveActive()) {
+            return;
+        }
+
+        boolean warning = game.bossWarningActive();
+        String label = warning
+            ? "WARNING // BOSS WAVE IN " + game.bossWarningSecondsRemaining() + "s"
+            : "BOSS WAVE // SURVIVE " + game.bossWaveSecondsRemaining() + "s";
+        int accent = warning ? 0xFFFF5A58 : 0xFFFF9B45;
+        int available = Math.max(80, l.boardWidth());
+        String visible = fitText(label, available - 18);
+        int boxWidth = Math.min(available, font.width(visible) + 18);
+        int x = l.boardX() + (l.boardWidth() - boxWidth) / 2;
+        int y = Math.max(l.panelY() + 56, l.boardY() - 18);
+        int pulse = (int) (Math.sin(System.nanoTime() / 90_000_000.0) * 24 + 24);
+        graphics.fill(x - 2, y - 2, x + boxWidth + 2, y + 14, 0xEE160B12);
+        graphics.fill(x - 2, y - 2, x + boxWidth + 2, y, accent);
+        graphics.fill(x - 2, y + 12, x + boxWidth + 2, y + 14,
+            pulse > 24 ? accent : 0xFFB63B44);
+        graphics.drawCenteredString(font, visible, x + boxWidth / 2, y + 3, 0xFFFFD6C8);
     }
 
     private void drawSnake(GuiGraphics graphics, Layout l, float partialTick) {
@@ -392,8 +436,11 @@ public final class SnakeScreen extends Screen {
         int centerY = l.boardY() + l.boardHeight() / 2;
         if (game.mode() == Mode.GAME_OVER) {
             graphics.drawCenteredString(font, "GAME OVER", centerX, centerY - 24, 0xFFFF627A);
-            String reason = game.gameOverReason() == SnakeGame.GameOverReason.HAZARD
-                ? "YOU HIT THE DANGER BLOCK" : "YOU HIT THE WALL";
+            String reason = switch (game.gameOverReason()) {
+                case HAZARD -> "YOU HIT THE DANGER BLOCK";
+                case BOSS_PROJECTILE -> "HIT BY A BOSS PROJECTILE";
+                case WALL -> "YOU HIT THE WALL";
+            };
             graphics.drawCenteredString(font, reason, centerX, centerY - 7, WHITE);
             graphics.drawCenteredString(font, "FINAL SCORE: " + game.score(), centerX, centerY + 9, LIME);
             if (l.boardWidth() >= 300) {
