@@ -15,8 +15,6 @@ public final class LeaderboardNetworking {
             LeaderboardPayloads.RequestTop.TYPE, LeaderboardPayloads.RequestTop.CODEC);
         PayloadTypeRegistry.playS2C().register(
             LeaderboardPayloads.TopResponse.TYPE, LeaderboardPayloads.TopResponse.CODEC);
-        PayloadTypeRegistry.playS2C().register(
-            LeaderboardPayloads.OpenArcade.TYPE, LeaderboardPayloads.OpenArcade.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(
             LeaderboardPayloads.SubmitScore.TYPE,
