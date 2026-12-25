@@ -185,6 +185,13 @@ public final class SnakeGame {
             return;
         }
         if (mode == Mode.READY || mode == Mode.PAUSED) {
+            if (mode == Mode.READY && food == null) {
+                // Collectibles only appear once the player actually starts the run.
+                spawnFood();
+                if (mode == Mode.COMPLETE) {
+                    return;
+                }
+            }
             previousSnake = new ArrayList<>(snake);
             accumulatorMillis = 0L;
             mode = Mode.RUNNING;
@@ -222,6 +229,8 @@ public final class SnakeGame {
         comboWindowMillis = 0L;
         comboActive = false;
         specialFoodRemainingMillis = 0L;
+        food = null;
+        foodType = FoodType.APPLE;
         hazardBlock = null;
         gameOverReason = GameOverReason.WALL;
         direction = Direction.RIGHT;
@@ -238,7 +247,8 @@ public final class SnakeGame {
         ));
         previousSnake = new ArrayList<>(snake);
         mode = Mode.READY;
-        spawnFood();
+        // Leave the field empty on the start screen; food and special items
+        // are rolled only after START is pressed.
     }
 
     private void moveOneCell() {
