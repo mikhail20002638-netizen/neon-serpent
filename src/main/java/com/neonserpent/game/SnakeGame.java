@@ -118,6 +118,10 @@ public final class SnakeGame {
     private long accumulatorMillis;
     private long comboWindowMillis;
     private boolean comboActive;
+    private int scorePopupPoints;
+    private long scorePopupUntil;
+    private String rewardPopupLabel = "";
+    private long rewardPopupUntil;
 
     private SnakeGame() {
         resetRound();
@@ -225,6 +229,10 @@ public final class SnakeGame {
         recordedSessionScore = 0;
         rewardsEarnedThisRun = 0;
         rewardNotificationUntil = 0L;
+        scorePopupUntil = 0L;
+        rewardPopupUntil = 0L;
+        scorePopupPoints = 0;
+        rewardPopupLabel = "";
         accumulatorMillis = 0L;
         comboWindowMillis = 0L;
         comboActive = false;
@@ -329,7 +337,9 @@ public final class SnakeGame {
             // food inside that window earns double points and extends the chain.
             comboActive = comboWindowMillis > 0L;
             int multiplier = comboActive ? 2 : 1;
-            score += collectedType.points() * multiplier;
+            scorePopupPoints = collectedType.points() * multiplier;
+            scorePopupUntil = System.nanoTime() + 1_000_000_000L;
+            score += scorePopupPoints;
             foodCollected++;
             comboWindowMillis = COMBO_WINDOW_MILLIS;
             awardMilestoneRewards();
@@ -346,7 +356,10 @@ public final class SnakeGame {
         int newlyEarned = reachedMilestones - rewardsEarnedThisRun;
         rewardsEarnedThisRun = reachedMilestones;
         for (int i = 0; i < newlyEarned; i++) {
-            pendingRewards.add(rollReward());
+            ItemStackReward reward = rollReward();
+            pendingRewards.add(reward);
+            rewardPopupLabel = reward.label() + (reward.amount() > 1 ? " x" + reward.amount() : "");
+            rewardPopupUntil = System.nanoTime() + 2_500_000_000L;
         }
         totalRelics += newlyEarned;
         rewardNotificationUntil = System.nanoTime() + REWARD_NOTIFICATION_NANOS;
@@ -595,6 +608,11 @@ public final class SnakeGame {
     public boolean rewardNotificationActive() {
         return System.nanoTime() < rewardNotificationUntil;
     }
+
+    public boolean scorePopupActive() { return System.nanoTime() < scorePopupUntil; }
+    public int scorePopupPoints() { return scorePopupPoints; }
+    public boolean rewardPopupActive() { return System.nanoTime() < rewardPopupUntil; }
+    public String rewardPopupLabel() { return rewardPopupLabel; }
 
     public List<Integer> topScores() {
         return List.copyOf(topScores);
