@@ -9,11 +9,12 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import org.joml.Matrix3x2fStack;
 import org.lwjgl.glfw.GLFW;
 
-/** Dedicated screen for viewing, unlocking and equipping snake skins. */
+/** Paginated skin collection with record-based unlocks. */
 public final class SnakeSkinsScreen extends Screen {
     private static final int PANEL = 0xF40A1019;
     private static final int INNER = 0xFF101D29;
@@ -22,13 +23,14 @@ public final class SnakeSkinsScreen extends Screen {
     private static final int MUTED = 0xFF9BAFBE;
     private static final int LIME = 0xFFB7F36B;
     private static final int PURPLE = 0xFFB18AFF;
-    private static final int MAGMA = 0xFFFF784F;
+    private static final int PAGE_SIZE = 5;
 
     private final Screen parent;
     private final SnakeGame game = SnakeGame.get();
-    private HitBox classicButton = HitBox.EMPTY;
-    private HitBox magmaButton = HitBox.EMPTY;
-    private HitBox enderButton = HitBox.EMPTY;
+    private final HitBox[] skinButtons = new HitBox[PAGE_SIZE];
+    private int page;
+    private HitBox previousButton = HitBox.EMPTY;
+    private HitBox nextButton = HitBox.EMPTY;
     private HitBox backButton = HitBox.EMPTY;
 
     public SnakeSkinsScreen(Screen parent) {
@@ -41,8 +43,8 @@ public final class SnakeSkinsScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         graphics.fill(0, 0, width, height, 0xD900050B);
 
-        int panelWidth = Math.max(280, Math.min(600, width - 24));
-        int panelHeight = Math.max(220, Math.min(360, height - 24));
+        int panelWidth = Math.max(280, Math.min(640, width - 24));
+        int panelHeight = Math.max(230, Math.min(500, height - 24));
         int panelX = (width - panelWidth) / 2;
         int panelY = (height - panelHeight) / 2;
 
@@ -59,28 +61,43 @@ public final class SnakeSkinsScreen extends Screen {
         graphics.fill(panelX + 16, panelY + 31, panelX + panelWidth - 16,
             panelY + 32, 0x6638E8D0);
 
-        int listTop = panelY + 42;
+        SnakeSkin[] skins = SnakeSkin.values();
+        int pageCount = Math.max(1, (skins.length + PAGE_SIZE - 1) / PAGE_SIZE);
+        page = Math.max(0, Math.min(page, pageCount - 1));
+        int first = page * PAGE_SIZE;
+        int last = Math.min(skins.length, first + PAGE_SIZE);
+
+        int listTop = panelY + 40;
         int buttonY = panelY + panelHeight - 29;
-        int rowHeight = Math.max(34, (buttonY - listTop - 8) / 3);
+        int rowHeight = Math.max(30, (buttonY - listTop - 8) / PAGE_SIZE);
         int rowWidth = panelWidth - 32;
         int rowX = panelX + 16;
 
-        classicButton = drawSkinRow(graphics, SnakeSkin.CLASSIC, rowX, listTop,
-            rowWidth, rowHeight, mouseX, mouseY, Blocks.SEA_LANTERN, Blocks.WARPED_WART_BLOCK);
-        magmaButton = drawSkinRow(graphics, SnakeSkin.MAGMA, rowX, listTop + rowHeight,
-            rowWidth, rowHeight, mouseX, mouseY, Blocks.MAGMA_BLOCK, Blocks.NETHER_BRICKS);
-        enderButton = drawSkinRow(graphics, SnakeSkin.ENDER, rowX, listTop + rowHeight * 2,
-            rowWidth, rowHeight, mouseX, mouseY, Blocks.CRYING_OBSIDIAN, Blocks.PURPUR_BLOCK);
+        for (int i = 0; i < PAGE_SIZE; i++) {
+            skinButtons[i] = HitBox.EMPTY;
+        }
+        for (int i = first; i < last; i++) {
+            int visibleIndex = i - first;
+            int rowY = listTop + visibleIndex * rowHeight;
+            skinButtons[visibleIndex] = drawSkinRow(graphics, skins[i], rowX, rowY,
+                rowWidth, rowHeight, mouseX, mouseY);
+        }
 
-        backButton = new HitBox(panelX + (panelWidth - 112) / 2, buttonY, 112, 20);
-        drawButton(graphics, backButton, "BACK TO GAME",
-            backButton.contains(mouseX, mouseY), CYAN, true);
+        previousButton = new HitBox(panelX + 16, buttonY, 52, 20);
+        backButton = new HitBox(panelX + (panelWidth - 108) / 2, buttonY, 108, 20);
+        nextButton = new HitBox(panelX + panelWidth - 68, buttonY, 52, 20);
+        drawButton(graphics, previousButton, "PREV", previousButton.contains(mouseX, mouseY),
+            page > 0, MUTED);
+        drawButton(graphics, backButton, "BACK TO GAME", backButton.contains(mouseX, mouseY),
+            true, CYAN);
+        drawButton(graphics, nextButton, "NEXT", nextButton.contains(mouseX, mouseY),
+            page + 1 < pageCount, MUTED);
+        graphics.drawCenteredString(font, "PAGE " + (page + 1) + " / " + pageCount,
+            panelX + panelWidth / 2, buttonY - 13, MUTED);
     }
 
     private HitBox drawSkinRow(GuiGraphics graphics, SnakeSkin skin, int x, int y,
-                               int rowWidth, int rowHeight, int mouseX, int mouseY,
-                               net.minecraft.world.level.block.Block head,
-                               net.minecraft.world.level.block.Block body) {
+                               int rowWidth, int rowHeight, int mouseX, int mouseY) {
         boolean unlocked = game.isSkinUnlocked(skin);
         boolean equipped = game.selectedSkin() == skin;
         int bottom = y + rowHeight - 3;
@@ -89,35 +106,68 @@ public final class SnakeSkinsScreen extends Screen {
         graphics.fill(x, y, x + rowWidth, y + 1,
             equipped ? CYAN : unlocked ? 0x664A7586 : 0x44374654);
 
-        drawPreview(graphics, head.asItem().getDefaultInstance(), x + 8, y + 4);
-        drawPreview(graphics, body.asItem().getDefaultInstance(), x + 31, y + 4);
+        drawPreview(graphics, headBlock(skin).asItem().getDefaultInstance(), x + 7, y + 4);
+        drawPreview(graphics, bodyBlock(skin).asItem().getDefaultInstance(), x + 29, y + 4);
 
-        int buttonWidth = 76;
-        HitBox action = new HitBox(x + rowWidth - buttonWidth - 8,
-            y + Math.max(4, (rowHeight - 20) / 2), buttonWidth, 20);
-        int textX = x + 60;
-        int textMax = Math.max(24, action.x() - textX - 10);
-        graphics.drawString(font, skin.displayName(), textX, y + 5,
+        int buttonWidth = 72;
+        HitBox action = new HitBox(x + rowWidth - buttonWidth - 7,
+            y + Math.max(3, (rowHeight - 19) / 2), buttonWidth, 19);
+        int textX = x + 55;
+        int textMax = Math.max(20, action.x() - textX - 7);
+        int titleY = y + Math.max(3, rowHeight / 2 - 11);
+        graphics.drawString(font, fitText(skin.displayName(), textMax), textX, titleY,
             equipped ? LIME : unlocked ? WHITE : MUTED, false);
 
         String unlockText = skin.unlockScore() == 0
-            ? "AVAILABLE"
-            : unlocked ? "UNLOCKED " + skin.unlockScore() + "+"
-                       : "NEED BEST " + skin.unlockScore();
-        graphics.drawString(font, fitText(unlockText, textMax), textX, y + 18,
+            ? "AVAILABLE FROM START"
+            : unlocked ? "UNLOCKED // BEST " + skin.unlockScore()
+                       : "BEST " + skin.unlockScore() + " REQUIRED";
+        graphics.drawString(font, fitText(unlockText, textMax), textX, titleY + 11,
             unlocked ? PURPLE : MUTED, false);
 
         String actionLabel = equipped ? "EQUIPPED" : unlocked ? "EQUIP" : "LOCKED";
         drawButton(graphics, action, actionLabel, action.contains(mouseX, mouseY),
-            equipped ? LIME : unlocked ? CYAN : MUTED, unlocked);
+            unlocked, equipped ? LIME : CYAN);
         return action;
+    }
+
+    private Block headBlock(SnakeSkin skin) {
+        return switch (skin) {
+            case CLASSIC -> Blocks.SEA_LANTERN;
+            case COPPER -> Blocks.CUT_COPPER;
+            case PRISMARINE -> Blocks.PRISMARINE_BRICKS;
+            case CRIMSON -> Blocks.CRIMSON_NYLIUM;
+            case FROST -> Blocks.BLUE_ICE;
+            case QUARTZ -> Blocks.QUARTZ_PILLAR;
+            case REDSTONE -> Blocks.REDSTONE_LAMP;
+            case AMETHYST -> Blocks.AMETHYST_BLOCK;
+            case EMERALD -> Blocks.EMERALD_BLOCK;
+            case SCULK -> Blocks.SCULK_CATALYST;
+            case ENDER -> Blocks.CRYING_OBSIDIAN;
+        };
+    }
+
+    private Block bodyBlock(SnakeSkin skin) {
+        return switch (skin) {
+            case CLASSIC -> Blocks.WARPED_WART_BLOCK;
+            case COPPER -> Blocks.COPPER_BLOCK;
+            case PRISMARINE -> Blocks.DARK_PRISMARINE;
+            case CRIMSON -> Blocks.CRIMSON_PLANKS;
+            case FROST -> Blocks.PACKED_ICE;
+            case QUARTZ -> Blocks.SMOOTH_QUARTZ;
+            case REDSTONE -> Blocks.REDSTONE_BLOCK;
+            case AMETHYST -> Blocks.PURPLE_TERRACOTTA;
+            case EMERALD -> Blocks.GREEN_TERRACOTTA;
+            case SCULK -> Blocks.SCULK;
+            case ENDER -> Blocks.PURPUR_BLOCK;
+        };
     }
 
     private void drawPreview(GuiGraphics graphics, ItemStack stack, int x, int y) {
         Matrix3x2fStack pose = graphics.pose();
         pose.pushMatrix();
         pose.translate(x, y);
-        pose.scale(0.9f, 0.9f);
+        pose.scale(0.82f, 0.82f);
         graphics.renderFakeItem(stack, 0, 0);
         pose.popMatrix();
     }
@@ -134,7 +184,7 @@ public final class SnakeSkinsScreen extends Screen {
     }
 
     private void drawButton(GuiGraphics graphics, HitBox box, String label,
-                            boolean hovered, int accent, boolean enabled) {
+                            boolean hovered, boolean enabled, int accent) {
         int border = enabled ? (hovered ? accent : 0xFF527083) : 0xFF354651;
         int fill = !enabled ? 0x22131D25 : hovered ? 0x5545B8C0 : 0x33203443;
         int text = !enabled ? 0xFF647784 : hovered ? accent : WHITE;
@@ -149,16 +199,23 @@ public final class SnakeSkinsScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (click.button() == GLFW.GLFW_MOUSE_BUTTON_1) {
-            if (classicButton.contains(click.x(), click.y())) {
-                game.selectSkin(SnakeSkin.CLASSIC);
+            SnakeSkin[] skins = SnakeSkin.values();
+            int first = page * PAGE_SIZE;
+            int last = Math.min(skins.length, first + PAGE_SIZE);
+            for (int i = first; i < last; i++) {
+                int visibleIndex = i - first;
+                if (skinButtons[visibleIndex].contains(click.x(), click.y())) {
+                    game.selectSkin(skins[i]);
+                    return true;
+                }
+            }
+            if (previousButton.contains(click.x(), click.y()) && page > 0) {
+                page--;
                 return true;
             }
-            if (magmaButton.contains(click.x(), click.y())) {
-                game.selectSkin(SnakeSkin.MAGMA);
-                return true;
-            }
-            if (enderButton.contains(click.x(), click.y())) {
-                game.selectSkin(SnakeSkin.ENDER);
+            if (nextButton.contains(click.x(), click.y())
+                && (page + 1) * PAGE_SIZE < skins.length) {
+                page++;
                 return true;
             }
             if (backButton.contains(click.x(), click.y())) {
