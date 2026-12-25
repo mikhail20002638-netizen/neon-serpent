@@ -424,8 +424,9 @@ public final class SnakeScreen extends Screen {
     private Layout calculateLayout() {
         int availableWidth = Math.max(1, width - 24);
         int availableHeight = Math.max(1, height - 24);
-        int panelWidth = Math.min(availableWidth, Math.max(360, width / 2));
-        int panelHeight = Math.min(availableHeight, Math.max(250, height / 2));
+        // Give the arcade most of the available screen so the playfield is not squeezed.
+        int panelWidth = Math.min(availableWidth, Math.max(360, width * 9 / 10));
+        int panelHeight = Math.min(availableHeight, Math.max(250, height * 9 / 10));
         int panelX = (width - panelWidth) / 2;
         int panelY = (height - panelHeight) / 2;
 
@@ -433,7 +434,7 @@ public final class SnakeScreen extends Screen {
         int boardAreaY = panelY + 76;
         int boardAreaWidth = Math.max(28, panelWidth - 40);
         int boardAreaHeight = Math.max(18, panelHeight - 176);
-        int cell = Math.max(1, Math.min(18, Math.min(
+        int cell = Math.max(1, Math.min(24, Math.min(
             boardAreaWidth / SnakeGame.GRID_WIDTH,
             boardAreaHeight / SnakeGame.GRID_HEIGHT
         )));
