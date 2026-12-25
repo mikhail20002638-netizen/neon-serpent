@@ -87,12 +87,25 @@ public final class SnakeScreen extends Screen {
             String best = "BEST  " + String.format("%05d", game.bestScore());
             graphics.drawString(font, score, right - font.width(score), y, CYAN, false);
             graphics.drawString(font, best, right - font.width(best), y + 18, PURPLE, false);
+            if (game.comboActive()) {
+                drawComboBadge(graphics, "COMBO x2", right - font.width("COMBO x2"), y + 34);
+            }
         } else {
             drawMetric(graphics, "SCORE", String.format("%05d", game.score()), right - 196, y, CYAN);
             drawMetric(graphics, "PERSONAL BEST", String.format("%05d", game.bestScore()), right - 82, y, PURPLE);
+            if (game.comboActive()) {
+                drawComboBadge(graphics, "COMBO x2", right - 292, y + 3);
+            }
         }
         graphics.fill(l.panelX() + 20, l.panelY() + 52,
             l.panelX() + l.panelWidth() - 20, l.panelY() + 53, 0x5538E8D0);
+    }
+
+    private void drawComboBadge(GuiGraphics graphics, String label, int x, int y) {
+        int badgeWidth = font.width(label) + 10;
+        graphics.fill(x - 5, y - 2, x + badgeWidth - 5, y + 12, 0x5548F0B7);
+        graphics.fill(x - 5, y - 2, x + badgeWidth - 5, y - 1, LIME);
+        graphics.drawString(font, label, x, y, LIME, false);
     }
 
     private void drawMetric(GuiGraphics graphics, String label, String value, int x, int y, int color) {
