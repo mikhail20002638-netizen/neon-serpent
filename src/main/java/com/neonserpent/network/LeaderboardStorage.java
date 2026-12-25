@@ -42,14 +42,14 @@ public final class LeaderboardStorage {
             return;
         }
 
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         if (server == null) {
             return;
         }
 
         Map<UUID, ScoreEntry> records = RECORDS.computeIfAbsent(server, LeaderboardStorage::load);
         UUID id = player.getUUID();
-        String name = player.getGameProfile().getName();
+        String name = player.getName().getString();
         ScoreEntry previous = records.get(id);
         int best = previous == null ? claimedScore : Math.max(previous.score(), claimedScore);
         records.put(id, new ScoreEntry(id, name, best));
@@ -58,7 +58,7 @@ public final class LeaderboardStorage {
     }
 
     public static void sendTop(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.serverLevel().getServer();
         if (server == null) {
             return;
         }
