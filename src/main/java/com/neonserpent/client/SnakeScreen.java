@@ -61,6 +61,7 @@ public final class SnakeScreen extends Screen {
         newGameButton = layout.newGameButton();
         oddsButton = layout.oddsButton();
         skinsButton = layout.skinsButton();
+        topButton = layout.topButton();
 
         // Panel frame and dark glass surface.
         graphics.fill(layout.panelX() - 2, layout.panelY() - 2,
