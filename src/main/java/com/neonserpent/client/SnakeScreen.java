@@ -38,7 +38,8 @@ public final class SnakeScreen extends Screen {
     private static final ItemStack GOLDEN_APPLE_ITEM = Items.GOLDEN_APPLE.getDefaultInstance();
     private static final ItemStack ENERGY_CRYSTAL_ITEM = Items.END_CRYSTAL.getDefaultInstance();
     private static final ItemStack HAZARD_BLOCK_ITEM = Blocks.MAGMA_BLOCK.asItem().getDefaultInstance();
-    private static final ItemStack BOSS_PROJECTILE_ITEM = Items.FIRE_CHARGE.getDefaultInstance();
+    private static final ItemStack BOSS_MINE_ITEM = Blocks.TNT.asItem().getDefaultInstance();
+    private static final ItemStack BOSS_BLAST_ITEM = Blocks.MAGMA_BLOCK.asItem().getDefaultInstance();
     private static final ItemStack RELIC_ITEM = Items.NETHER_STAR.getDefaultInstance();
     private static final ItemStack IRON_INGOT_ITEM = Items.IRON_INGOT.getDefaultInstance();
     private static final ItemStack REDSTONE_ITEM = Items.REDSTONE.getDefaultInstance();
@@ -242,7 +243,7 @@ public final class SnakeScreen extends Screen {
         }
 
         drawSnake(graphics, l, partialTick);
-        drawBossProjectiles(graphics, l);
+        drawBossMechanics(graphics, l);
         drawGameplayEffects(graphics, l);
 
         // Tiny corner markers keep the playfield framed without distracting from play.
@@ -316,20 +317,65 @@ public final class SnakeScreen extends Screen {
     }
 
 
-    private void drawBossProjectiles(GuiGraphics graphics, Layout l) {
+    private void drawBossMechanics(GuiGraphics graphics, Layout l) {
         if (!game.bossWaveActive()) {
             return;
         }
 
         long now = System.nanoTime();
-        for (Cell projectile : game.bossProjectiles()) {
-            int px = l.boardX() + projectile.x() * l.cellSize();
-            int py = l.boardY() + projectile.y() * l.cellSize();
-            float pulse = 0.78f + (float) Math.sin(now / 65_000_000.0) * 0.18f;
-            int inset = Math.max(1, Math.round((1.0f - pulse) * l.cellSize()));
-            graphics.fill(px - inset, py - inset,
-                px + l.cellSize() + inset, py + l.cellSize() + inset, 0xCCFF4C36);
-            drawBlock(graphics, BOSS_PROJECTILE_ITEM, px, py, l.cellSize(), pulse);
+        switch (game.bossType()) {
+            case SWEEPER -> {
+                // A moving full-row or full-column energy beam.
+                drawBossLaneCells(graphics, l, game.bossWarningCells(),
+                    0x99FFD64A, 0xFFFFD65A);
+                drawBossLaneCells(graphics, l, game.bossDangerCells(),
+                    0xCCFF382E, 0xFFFF4438);
+            }
+            case MINEFIELD -> {
+                for (Cell mine : game.bossWarningCells()) {
+                    int x = l.boardX() + mine.x() * l.cellSize();
+                    int y = l.boardY() + mine.y() * l.cellSize();
+                    float pulse = 0.82f + (float) Math.sin(now / 90_000_000.0) * 0.16f;
+                    int inset = Math.max(1, Math.round((1.0f - pulse) * l.cellSize()));
+                    graphics.fill(x - inset, y - inset,
+                        x + l.cellSize() + inset, y + l.cellSize() + inset, 0xAAFFD34D);
+                    drawBlock(graphics, BOSS_MINE_ITEM, x, y, l.cellSize(), pulse);
+                }
+                for (Cell blast : game.bossDangerCells()) {
+                    int x = l.boardX() + blast.x() * l.cellSize();
+                    int y = l.boardY() + blast.y() * l.cellSize();
+                    graphics.fill(x, y, x + l.cellSize(), y + l.cellSize(), 0xAAFF3E28);
+                    drawBlock(graphics, BOSS_BLAST_ITEM, x, y, l.cellSize(), 0.96f);
+                }
+            }
+            case MIRROR -> {
+                if (game.bossMirrorControlsActive()) {
+                    // Purple scanlines make the control inversion obvious without
+                    // obscuring the snake or the collectibles.
+                    for (int x = 0; x < SnakeGame.GRID_WIDTH; x += 2) {
+                        int px = l.boardX() + x * l.cellSize();
+                        graphics.fill(px, l.boardY(), px + l.cellSize(),
+                            l.boardY() + l.boardHeight(), 0x332B72D8);
+                    }
+                    graphics.fill(l.boardX() - 3, l.boardY() - 3,
+                        l.boardX() + l.boardWidth() + 3, l.boardY() + l.boardHeight() + 3,
+                        0x553F6FFF);
+                }
+            }
+        }
+    }
+
+    private void drawBossLaneCells(GuiGraphics graphics, Layout l, List<Cell> cells,
+                                   int glowColor, int coreColor) {
+        if (cells.isEmpty()) {
+            return;
+        }
+        for (Cell cell : cells) {
+            int x = l.boardX() + cell.x() * l.cellSize();
+            int y = l.boardY() + cell.y() * l.cellSize();
+            graphics.fill(x, y, x + l.cellSize(), y + l.cellSize(), glowColor);
+            graphics.fill(x + 2, y + 2, x + l.cellSize() - 2,
+                y + l.cellSize() - 2, coreColor);
         }
     }
 
@@ -338,11 +384,23 @@ public final class SnakeScreen extends Screen {
             return;
         }
 
+        String bossName = game.bossType().displayName();
         boolean warning = game.bossWarningActive();
-        String label = warning
-            ? "WARNING // BOSS WAVE IN " + game.bossWarningSecondsRemaining() + "s"
-            : "BOSS WAVE // SURVIVE " + game.bossWaveSecondsRemaining() + "s";
-        int accent = warning ? 0xFFFF5A58 : 0xFFFF9B45;
+        String label;
+        if (warning) {
+            label = "BOSS ALERT // " + bossName + " // " + game.bossWarningSecondsRemaining() + "s";
+        } else {
+            label = switch (game.bossType()) {
+                case SWEEPER -> "THE SWEEPER // DODGE THE LASER // " + game.bossWaveSecondsRemaining() + "s";
+                case MINEFIELD -> "MINEFIELD // ESCAPE BLAST ZONES // " + game.bossWaveSecondsRemaining() + "s";
+                case MIRROR -> game.bossMirrorControlsActive()
+                    ? "MIRROR MAZE // LEFT <-> RIGHT REVERSED // " + game.bossWaveSecondsRemaining() + "s"
+                    : "MIRROR MAZE // CONTROLS NORMAL // " + game.bossWaveSecondsRemaining() + "s";
+            };
+        }
+
+        int accent = warning ? 0xFFFF5A58
+            : game.bossType() == SnakeGame.BossType.MIRROR ? 0xFFB18AFF : 0xFFFF9B45;
         int available = Math.max(80, l.boardWidth());
         String visible = fitText(label, available - 18);
         int boxWidth = Math.min(available, font.width(visible) + 18);
@@ -438,7 +496,7 @@ public final class SnakeScreen extends Screen {
             graphics.drawCenteredString(font, "GAME OVER", centerX, centerY - 24, 0xFFFF627A);
             String reason = switch (game.gameOverReason()) {
                 case HAZARD -> "YOU HIT THE DANGER BLOCK";
-                case BOSS_PROJECTILE -> "HIT BY A BOSS PROJECTILE";
+                case BOSS_HAZARD -> "CAUGHT BY THE BOSS HAZARD";
                 case WALL -> "YOU HIT THE WALL";
             };
             graphics.drawCenteredString(font, reason, centerX, centerY - 7, WHITE);
