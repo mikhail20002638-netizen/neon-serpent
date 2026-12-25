@@ -42,7 +42,7 @@ public final class LeaderboardStorage {
             return;
         }
 
-        MinecraftServer server = player.serverLevel().getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }
@@ -58,7 +58,7 @@ public final class LeaderboardStorage {
     }
 
     public static void sendTop(ServerPlayer player) {
-        MinecraftServer server = player.serverLevel().getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }
