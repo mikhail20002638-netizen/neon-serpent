@@ -519,7 +519,18 @@ public final class SnakeScreen extends Screen {
         )));
         int boardWidth = cell * SnakeGame.GRID_WIDTH;
         int boardHeight = cell * SnakeGame.GRID_HEIGHT;
-        int boardX = boardAreaX + (boardAreaWidth - boardWidth) / 2;
+        int recipeWidth = 168;
+        int recipeGap = 12;
+        int spareWidth = boardAreaWidth - boardWidth;
+        boolean recipeSidebarVisible = boardHeight >= 244
+            && spareWidth >= recipeWidth + recipeGap;
+
+        // When the sidebar fits, center the board + sidebar as one group.
+        // The board itself keeps exactly the same cell size as before.
+        int boardOffset = recipeSidebarVisible
+            ? (spareWidth - recipeWidth - recipeGap) / 2
+            : spareWidth / 2;
+        int boardX = boardAreaX + boardOffset;
         int boardY = boardAreaY + (boardAreaHeight - boardHeight) / 2;
         int controlWidth = Math.max(1, panelWidth - 44);
         int gap = 6;
@@ -537,11 +548,8 @@ public final class SnakeScreen extends Screen {
         HitBox fresh = new HitBox(freshX, buttonY, newWidth, 28);
         HitBox odds = new HitBox(oddsX, buttonY, oddsWidth, 28);
         HitBox skins = new HitBox(skinsX, buttonY, skinsWidth, 28);
-        int recipeWidth = 168;
-        int recipeX = boardX + boardWidth + 12;
+        int recipeX = boardX + boardWidth + recipeGap;
         int recipeHeight = 244;
-        boolean recipeSidebarVisible = boardHeight >= recipeHeight
-            && recipeX + recipeWidth <= panelX + panelWidth - 20;
         int recipeY = recipeSidebarVisible
             ? boardY + (boardHeight - recipeHeight) / 2
             : 0;
