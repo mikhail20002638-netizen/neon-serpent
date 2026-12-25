@@ -23,10 +23,9 @@ public final class SnakeGame {
     private static final long COMBO_WINDOW_MILLIS = 4_000L;
     private static final long SPECIAL_FOOD_LIFETIME_MILLIS = 10_000L;
     private static final long REWARD_NOTIFICATION_NANOS = 3_500_000_000L;
-    private static final int BOSS_WAVE_SCORE_INTERVAL = 500;
+    private static final int BOSS_WAVE_SCORE_INTERVAL = 200;
     private static final long BOSS_WARNING_MILLIS = 3_000L;
     private static final long BOSS_WAVE_DURATION_MILLIS = 15_000L;
-    private static final long BOSS_PROJECTILE_STEP_MILLIS = 90L;
     private static final SnakeGame INSTANCE = new SnakeGame();
 
     private final Random random = new Random();
@@ -122,10 +121,19 @@ public final class SnakeGame {
     private int nextBossWaveScore = BOSS_WAVE_SCORE_INTERVAL;
     private long bossWarningRemainingMillis;
     private long bossWaveRemainingMillis;
-    private long bossProjectileMoveAccumulatorMillis;
-    private long bossProjectileSpawnRemainingMillis;
-    private int queuedBossWaves;
-    private final List<BossProjectile> bossProjectiles = new ArrayList<>();
+    private final List<Integer> queuedBossMilestones = new ArrayList<>();
+    private BossType activeBossType = BossType.SWEEPER;
+    private int activeBossMilestone;
+    private long bossMechanicTimerMillis;
+    private boolean bossSweepHorizontal;
+    private int bossSweepLane;
+    private int bossSweepDirection = 1;
+    private boolean bossSweepDangerActive;
+    private boolean bossMirrorControlsActive;
+    private boolean bossMineDangerActive;
+    private final List<Cell> bossWarningCells = new ArrayList<>();
+    private final List<Cell> bossDangerCells = new ArrayList<>();
+    private final List<Cell> bossMineCenters = new ArrayList<>();
     private GameOverReason gameOverReason = GameOverReason.WALL;
     private Direction direction = Direction.RIGHT;
     private Direction queuedDirection = Direction.RIGHT;
@@ -247,9 +255,17 @@ public final class SnakeGame {
     }
 
     public void queueDirection(Direction next) {
-        if (next == null || next == direction || next.isOppositeOf(direction)) {
-            return;
+        if (next == null) return;
+        if (bossWaveRemainingMillis > 0L && activeBossType == BossType.MIRROR
+            && bossMirrorControlsActive) {
+            next = switch (next) {
+                case LEFT -> Direction.RIGHT;
+                case RIGHT -> Direction.LEFT;
+                case UP -> Direction.UP;
+                case DOWN -> Direction.DOWN;
+            };
         }
+        if (next == direction || next.isOppositeOf(direction)) return;
         queuedDirection = next;
     }
 
@@ -270,10 +286,19 @@ public final class SnakeGame {
         nextBossWaveScore = BOSS_WAVE_SCORE_INTERVAL;
         bossWarningRemainingMillis = 0L;
         bossWaveRemainingMillis = 0L;
-        bossProjectileMoveAccumulatorMillis = 0L;
-        bossProjectileSpawnRemainingMillis = 0L;
-        queuedBossWaves = 0;
-        bossProjectiles.clear();
+        queuedBossMilestones.clear();
+        activeBossType = BossType.SWEEPER;
+        activeBossMilestone = 0;
+        bossMechanicTimerMillis = 0L;
+        bossSweepHorizontal = true;
+        bossSweepLane = 0;
+        bossSweepDirection = 1;
+        bossSweepDangerActive = false;
+        bossMirrorControlsActive = false;
+        bossMineDangerActive = false;
+        bossWarningCells.clear();
+        bossDangerCells.clear();
+        bossMineCenters.clear();
         food = null;
         foodType = FoodType.APPLE;
         hazardBlock = null;
@@ -342,7 +367,7 @@ public final class SnakeGame {
             // Keep the new shape stable rather than interpolating through the
             // body section that was removed.
             previousSnake = new ArrayList<>(snake);
-            checkBossProjectileCollision();
+            checkBossHazardCollision();
             return;
         }
 
@@ -353,7 +378,7 @@ public final class SnakeGame {
             moved.add(snake.get(i));
         }
         snake = moved;
-        checkBossProjectileCollision();
+        checkBossHazardCollision();
         if (mode != Mode.RUNNING) {
             return;
         }
@@ -396,159 +421,207 @@ public final class SnakeGame {
 
     private void checkBossWaveThresholds() {
         while (score >= nextBossWaveScore) {
+            int milestone = nextBossWaveScore;
             nextBossWaveScore += BOSS_WAVE_SCORE_INTERVAL;
             if (bossWarningRemainingMillis > 0L || bossWaveRemainingMillis > 0L
-                || queuedBossWaves > 0) {
-                queuedBossWaves++;
-            } else {
-                startBossWarning();
-            }
+                || !queuedBossMilestones.isEmpty()) queuedBossMilestones.add(milestone);
+            else startBossWarning(milestone);
         }
     }
 
-    private void startBossWarning() {
+    private void startBossWarning(int milestone) {
+        activeBossMilestone = milestone;
+        activeBossType = BossType.forMilestone(milestone);
         bossWarningRemainingMillis = BOSS_WARNING_MILLIS;
         bossWaveRemainingMillis = 0L;
-        bossProjectileMoveAccumulatorMillis = 0L;
-        bossProjectileSpawnRemainingMillis = 0L;
-        bossProjectiles.clear();
+        bossMechanicTimerMillis = 0L;
+        bossSweepDangerActive = false;
+        bossMirrorControlsActive = false;
+        bossMineDangerActive = false;
+        bossWarningCells.clear();
+        bossDangerCells.clear();
+        bossMineCenters.clear();
     }
 
     private void startBossWave() {
         bossWarningRemainingMillis = 0L;
         bossWaveRemainingMillis = BOSS_WAVE_DURATION_MILLIS;
-        bossProjectileMoveAccumulatorMillis = 0L;
-        bossProjectileSpawnRemainingMillis = 850L;
-        bossProjectiles.clear();
-        spawnBossProjectile();
+        bossMechanicTimerMillis = 0L;
+        bossSweepDangerActive = false;
+        bossMirrorControlsActive = false;
+        bossMineDangerActive = false;
+        bossWarningCells.clear();
+        bossDangerCells.clear();
+        bossMineCenters.clear();
+        switch (activeBossType) {
+            case SWEEPER -> startSweeperPattern();
+            case MINEFIELD -> startMinePattern();
+            case MIRROR -> {
+                bossMirrorControlsActive = true;
+                bossMechanicTimerMillis = 2_500L;
+            }
+        }
     }
 
     private void tickBossWave() {
         if (bossWarningRemainingMillis > 0L) {
-            bossWarningRemainingMillis = Math.max(0L,
-                bossWarningRemainingMillis - CLIENT_TICK_MILLIS);
-            if (bossWarningRemainingMillis == 0L) {
-                startBossWave();
-            }
+            bossWarningRemainingMillis = Math.max(0L, bossWarningRemainingMillis - CLIENT_TICK_MILLIS);
+            if (bossWarningRemainingMillis == 0L) startBossWave();
             return;
         }
+        if (bossWaveRemainingMillis <= 0L) return;
+        switch (activeBossType) {
+            case SWEEPER -> tickSweeperPattern();
+            case MINEFIELD -> tickMinePattern();
+            case MIRROR -> tickMirrorPattern();
+        }
+        if (mode != Mode.RUNNING) return;
+        bossWaveRemainingMillis = Math.max(0L, bossWaveRemainingMillis - CLIENT_TICK_MILLIS);
+        if (bossWaveRemainingMillis == 0L) completeBossWave();
+    }
 
-        if (bossWaveRemainingMillis <= 0L) {
+    // Boss 1: a full-width laser sweeps one lane at a time, with a warning first.
+    private void startSweeperPattern() {
+        bossSweepHorizontal = random.nextBoolean();
+        int laneCount = bossSweepHorizontal ? GRID_HEIGHT : GRID_WIDTH;
+        bossSweepDirection = random.nextBoolean() ? 1 : -1;
+        bossSweepLane = bossSweepDirection > 0 ? 0 : laneCount - 1;
+        bossSweepDangerActive = false;
+        setSweepLine(bossWarningCells, bossSweepLane);
+        bossMechanicTimerMillis = 650L;
+    }
+
+    private void tickSweeperPattern() {
+        bossMechanicTimerMillis -= CLIENT_TICK_MILLIS;
+        if (bossMechanicTimerMillis > 0L) return;
+        if (!bossSweepDangerActive) {
+            bossWarningCells.clear();
+            setSweepLine(bossDangerCells, bossSweepLane);
+            bossSweepDangerActive = true;
+            bossMechanicTimerMillis = 350L;
+            checkBossHazardCollision();
             return;
         }
+        bossDangerCells.clear();
+        bossSweepDangerActive = false;
+        int laneCount = bossSweepHorizontal ? GRID_HEIGHT : GRID_WIDTH;
+        bossSweepLane += bossSweepDirection;
+        if (bossSweepLane < 0 || bossSweepLane >= laneCount) {
+            bossSweepDirection = -bossSweepDirection;
+            bossSweepLane += bossSweepDirection * 2;
+            bossSweepLane = Math.max(0, Math.min(laneCount - 1, bossSweepLane));
+        }
+        setSweepLine(bossWarningCells, bossSweepLane);
+        bossMechanicTimerMillis = 500L;
+    }
 
-        bossWaveRemainingMillis = Math.max(0L,
-            bossWaveRemainingMillis - CLIENT_TICK_MILLIS);
-        if (bossWaveRemainingMillis == 0L) {
-            completeBossWave();
+    private void setSweepLine(List<Cell> target, int lane) {
+        target.clear();
+        if (bossSweepHorizontal) {
+            for (int x = 0; x < GRID_WIDTH; x++) target.add(new Cell(x, lane));
+        } else {
+            for (int y = 0; y < GRID_HEIGHT; y++) target.add(new Cell(lane, y));
+        }
+    }
+
+    // Boss 2: three mines telegraph their locations, then detonate in 3x3 zones.
+    private void startMinePattern() {
+        bossMineDangerActive = false;
+        spawnBossMines();
+        bossMechanicTimerMillis = 1_000L;
+    }
+
+    private void tickMinePattern() {
+        bossMechanicTimerMillis -= CLIENT_TICK_MILLIS;
+        if (bossMechanicTimerMillis > 0L) return;
+        if (!bossMineDangerActive) {
+            bossWarningCells.clear();
+            buildMineBlastZones();
+            bossMineDangerActive = true;
+            bossMechanicTimerMillis = 550L;
+            checkBossHazardCollision();
             return;
         }
+        bossDangerCells.clear();
+        bossMineCenters.clear();
+        bossMineDangerActive = false;
+        spawnBossMines();
+        bossMechanicTimerMillis = 900L;
+    }
 
-        bossProjectileSpawnRemainingMillis -= CLIENT_TICK_MILLIS;
-        if (bossProjectileSpawnRemainingMillis <= 0L) {
-            spawnBossProjectile();
-            bossProjectileSpawnRemainingMillis = 850L + random.nextInt(451);
-        }
-
-        bossProjectileMoveAccumulatorMillis += CLIENT_TICK_MILLIS;
-        while (bossProjectileMoveAccumulatorMillis >= BOSS_PROJECTILE_STEP_MILLIS
-            && bossWaveRemainingMillis > 0L) {
-            bossProjectileMoveAccumulatorMillis -= BOSS_PROJECTILE_STEP_MILLIS;
-            advanceBossProjectiles();
-            if (mode != Mode.RUNNING) {
-                return;
+    private void spawnBossMines() {
+        bossWarningCells.clear();
+        bossMineCenters.clear();
+        bossDangerCells.clear();
+        Set<Cell> occupied = new HashSet<>(snake);
+        if (food != null) occupied.add(food);
+        if (hazardBlock != null) occupied.add(hazardBlock);
+        for (int attempt = 0; attempt < 120 && bossMineCenters.size() < 3; attempt++) {
+            Cell candidate = new Cell(random.nextInt(GRID_WIDTH), random.nextInt(GRID_HEIGHT));
+            if (!occupied.contains(candidate) && !bossMineCenters.contains(candidate)) {
+                bossMineCenters.add(candidate);
+                bossWarningCells.add(candidate);
+                occupied.add(candidate);
             }
         }
     }
 
-    private void spawnBossProjectile() {
-        // Each projectile enters from a boundary and travels in a straight line
-        // across one lane of the grid.
-        for (int attempt = 0; attempt < GRID_WIDTH + GRID_HEIGHT; attempt++) {
-            boolean horizontal = random.nextBoolean();
-            Direction travel;
-            Cell spawn;
-            if (horizontal) {
-                boolean fromLeft = random.nextBoolean();
-                travel = fromLeft ? Direction.RIGHT : Direction.LEFT;
-                spawn = new Cell(fromLeft ? 0 : GRID_WIDTH - 1, random.nextInt(GRID_HEIGHT));
-            } else {
-                boolean fromTop = random.nextBoolean();
-                travel = fromTop ? Direction.DOWN : Direction.UP;
-                spawn = new Cell(random.nextInt(GRID_WIDTH), fromTop ? 0 : GRID_HEIGHT - 1);
-            }
-
-            boolean occupiedByProjectile = bossProjectiles.stream()
-                .anyMatch(projectile -> projectile.position().equals(spawn));
-            if (!snake.contains(spawn) && !occupiedByProjectile) {
-                bossProjectiles.add(new BossProjectile(spawn, travel));
-                return;
+    private void buildMineBlastZones() {
+        bossDangerCells.clear();
+        for (Cell mine : bossMineCenters) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    int x = mine.x() + dx;
+                    int y = mine.y() + dy;
+                    if (x >= 0 && x < GRID_WIDTH && y >= 0 && y < GRID_HEIGHT) {
+                        Cell cell = new Cell(x, y);
+                        if (!bossDangerCells.contains(cell)) bossDangerCells.add(cell);
+                    }
+                }
             }
         }
     }
 
-    private void advanceBossProjectiles() {
-        List<BossProjectile> moved = new ArrayList<>(bossProjectiles.size());
-        boolean collision = false;
-        for (BossProjectile projectile : bossProjectiles) {
-            Cell current = projectile.position();
-            Direction direction = projectile.direction();
-            Cell next = new Cell(current.x() + direction.dx, current.y() + direction.dy);
-            if (next.x() < 0 || next.x() >= GRID_WIDTH
-                || next.y() < 0 || next.y() >= GRID_HEIGHT) {
-                continue;
-            }
-
-            moved.add(new BossProjectile(next, direction));
-            if (snake.contains(next)) {
-                collision = true;
-            }
-        }
-        bossProjectiles.clear();
-        bossProjectiles.addAll(moved);
-        if (collision) {
-            endGame(GameOverReason.BOSS_PROJECTILE);
-        }
+    // Boss 3: a mirror field intermittently swaps left and right for short bursts.
+    private void tickMirrorPattern() {
+        bossMechanicTimerMillis -= CLIENT_TICK_MILLIS;
+        if (bossMechanicTimerMillis > 0L) return;
+        bossMirrorControlsActive = !bossMirrorControlsActive;
+        bossMechanicTimerMillis = bossMirrorControlsActive ? 2_200L : 1_000L;
     }
 
-    private void checkBossProjectileCollision() {
-        if (bossWaveRemainingMillis <= 0L || bossProjectiles.isEmpty()) {
-            return;
-        }
-        for (BossProjectile projectile : bossProjectiles) {
-            if (snake.contains(projectile.position())) {
-                endGame(GameOverReason.BOSS_PROJECTILE);
-                return;
-            }
-        }
+    private boolean snakeTouches(List<Cell> dangerCells) {
+        for (Cell segment : snake) if (dangerCells.contains(segment)) return true;
+        return false;
+    }
+
+    private void checkBossHazardCollision() {
+        if (bossWaveRemainingMillis > 0L && !bossDangerCells.isEmpty()
+            && snakeTouches(bossDangerCells)) endGame(GameOverReason.BOSS_HAZARD);
     }
 
     private void completeBossWave() {
         bossWaveRemainingMillis = 0L;
         bossWarningRemainingMillis = 0L;
-        bossProjectiles.clear();
-        bossProjectileMoveAccumulatorMillis = 0L;
-        bossProjectileSpawnRemainingMillis = 0L;
-
+        bossMechanicTimerMillis = 0L;
+        bossSweepDangerActive = false;
+        bossMirrorControlsActive = false;
+        bossMineDangerActive = false;
+        bossWarningCells.clear();
+        bossDangerCells.clear();
+        bossMineCenters.clear();
         score += 150;
         scorePopupPoints = 150;
         scorePopupUntil = System.nanoTime() + 1_500_000_000L;
         awardMilestoneRewards();
-
         ItemStackReward bossReward = rollBossWaveReward();
         pendingRewards.add(bossReward);
-        rewardPopupLabel = "BOSS WAVE: " + bossReward.label()
+        rewardPopupLabel = activeBossType.displayName() + ": " + bossReward.label()
             + (bossReward.amount() > 1 ? " x" + bossReward.amount() : "");
         rewardPopupUntil = System.nanoTime() + 3_500_000_000L;
-
-        // A Boss Wave bonus can itself cross another 500-point boundary.
-        while (score >= nextBossWaveScore) {
-            nextBossWaveScore += BOSS_WAVE_SCORE_INTERVAL;
-            queuedBossWaves++;
-        }
-        if (queuedBossWaves > 0) {
-            queuedBossWaves--;
-            startBossWarning();
+        checkBossWaveThresholds();
+        if (!queuedBossMilestones.isEmpty() && bossWarningRemainingMillis == 0L) {
+            startBossWarning(queuedBossMilestones.removeFirst());
         }
     }
 
@@ -573,10 +646,14 @@ public final class SnakeGame {
         hazardBlock = null;
         bossWarningRemainingMillis = 0L;
         bossWaveRemainingMillis = 0L;
-        bossProjectileMoveAccumulatorMillis = 0L;
-        bossProjectileSpawnRemainingMillis = 0L;
-        queuedBossWaves = 0;
-        bossProjectiles.clear();
+        bossMechanicTimerMillis = 0L;
+        queuedBossMilestones.clear();
+        bossSweepDangerActive = false;
+        bossMirrorControlsActive = false;
+        bossMineDangerActive = false;
+        bossWarningCells.clear();
+        bossDangerCells.clear();
+        bossMineCenters.clear();
         gameOverReason = reason;
         mode = Mode.GAME_OVER;
         recordCurrentScore();
@@ -762,25 +839,23 @@ public final class SnakeGame {
     }
 
 
-    public boolean bossWarningActive() {
-        return bossWarningRemainingMillis > 0L;
-    }
-
+    public boolean bossWarningActive() { return bossWarningRemainingMillis > 0L; }
     public int bossWarningSecondsRemaining() {
         return (int) ((bossWarningRemainingMillis + 999L) / 1_000L);
     }
-
-    public boolean bossWaveActive() {
-        return bossWaveRemainingMillis > 0L;
-    }
-
+    public boolean bossWaveActive() { return bossWaveRemainingMillis > 0L; }
     public int bossWaveSecondsRemaining() {
         return (int) ((bossWaveRemainingMillis + 999L) / 1_000L);
     }
-
-    public List<Cell> bossProjectiles() {
-        return bossProjectiles.stream().map(BossProjectile::position).toList();
+    public int bossMilestone() { return activeBossMilestone; }
+    public BossType bossType() { return activeBossType; }
+    public boolean bossMirrorControlsActive() {
+        return bossWaveRemainingMillis > 0L && activeBossType == BossType.MIRROR
+            && bossMirrorControlsActive;
     }
+    public List<Cell> bossWarningCells() { return List.copyOf(bossWarningCells); }
+    public List<Cell> bossDangerCells() { return List.copyOf(bossDangerCells); }
+    public List<Cell> bossMineCenters() { return List.copyOf(bossMineCenters); }
 
     public boolean comboActive() {
         return comboActive;
@@ -1035,10 +1110,21 @@ public final class SnakeGame {
     public enum GameOverReason {
         WALL,
         HAZARD,
-        BOSS_PROJECTILE
+        BOSS_HAZARD
     }
 
-    public record BossProjectile(Cell position, Direction direction) {
+    public enum BossType {
+        SWEEPER("THE SWEEPER"),
+        MINEFIELD("MINEFIELD"),
+        MIRROR("MIRROR MAZE");
+
+        private final String displayName;
+        BossType(String displayName) { this.displayName = displayName; }
+        public String displayName() { return displayName; }
+        public static BossType forMilestone(int milestone) {
+            int bossNumber = Math.max(1, milestone / BOSS_WAVE_SCORE_INTERVAL);
+            return values()[(bossNumber - 1) % values().length];
+        }
     }
 
     public enum Direction {
