@@ -9,8 +9,11 @@
     "sources": "https://github.com/mikhail20002638-netizen/neon-serpent"
   },
   "license": "MIT",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
+    "main": [
+      "com.neonserpent.NeonSerpent"
+    ],
     "client": [
       "com.neonserpent.NeonSerpentClient"
     ]
