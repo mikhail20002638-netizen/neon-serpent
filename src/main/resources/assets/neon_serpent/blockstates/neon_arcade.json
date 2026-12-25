@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "neon_serpent:block/neon_arcade" },
+    "facing=east": { "model": "neon_serpent:block/neon_arcade", "y": 90 },
+    "facing=south": { "model": "neon_serpent:block/neon_arcade", "y": 180 },
+    "facing=west": { "model": "neon_serpent:block/neon_arcade", "y": 270 }
+  }
+}
