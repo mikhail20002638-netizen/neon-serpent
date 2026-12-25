@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
  * lightmaps. Nearby render sections are rebuilt when the source moves so the
  * lighting follows the player without placing or changing any world blocks.
  */
-final class HeldTorchDynamicLight {
+public final class HeldTorchDynamicLight {
     private static final double MAX_RADIUS = 7.75;
     private static final double MAX_RADIUS_SQUARED = MAX_RADIUS * MAX_RADIUS;
 
@@ -79,7 +79,7 @@ final class HeldTorchDynamicLight {
         lastLuminance = luminance;
     }
 
-    static double getDynamicLightLevel(BlockAndTintGetter level, BlockPos blockPos) {
+    public static double getDynamicLightLevel(BlockAndTintGetter level, BlockPos blockPos) {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         if (player == null || client.level == null || level != client.level) {
