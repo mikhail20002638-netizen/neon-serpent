@@ -71,6 +71,7 @@ public final class SnakeScreen extends Screen {
         drawHeader(graphics, layout);
         drawBoard(graphics, layout, partialTick);
         drawFooter(graphics, layout, mouseX, mouseY);
+        drawNewSkinNotice(graphics, layout);
     }
 
     private void drawHeader(GuiGraphics graphics, Layout l) {
@@ -351,6 +352,36 @@ public final class SnakeScreen extends Screen {
         }
     }
 
+    private void drawNewSkinNotice(GuiGraphics graphics, Layout l) {
+        List<SnakeGame.SnakeSkin> newSkins = game.newlyUnlockedSkins();
+        if (newSkins.isEmpty()) {
+            return;
+        }
+
+        // Show the highest newly unlocked skin, plus a count if several unlocked together.
+        SnakeGame.SnakeSkin newest = newSkins.getLast();
+        String message = "NEW SKIN: " + newest.displayName()
+            + "  //  BEST " + newest.unlockScore();
+        if (newSkins.size() > 1) {
+            message += "  (+" + (newSkins.size() - 1) + " MORE)";
+        }
+
+        int maxWidth = Math.max(80, l.panelWidth() - 32);
+        String visibleMessage = fitText(message, maxWidth - 16);
+        int noticeWidth = Math.min(maxWidth, font.width(visibleMessage) + 16);
+        int x = l.panelX() + (l.panelWidth() - noticeWidth) / 2;
+        // Dedicated bottom strip between the board and footer buttons.
+        int y = l.panelY() + l.panelHeight() - 88;
+        int pulse = (int) (Math.sin(System.nanoTime() / 130_000_000.0) * 18 + 18);
+        int accent = pulse > 18 ? LIME : PURPLE;
+
+        graphics.fill(x - 2, y - 2, x + noticeWidth + 2, y + 18, 0xDD101A2A);
+        graphics.fill(x - 2, y - 2, x + noticeWidth + 2, y, accent);
+        graphics.fill(x, y + 16, x + noticeWidth, y + 18, CYAN);
+        graphics.drawCenteredString(font, visibleMessage, x + noticeWidth / 2,
+            y + 5, WHITE);
+    }
+
     private void drawFooter(GuiGraphics graphics, Layout l, int mouseX, int mouseY) {
         int y = l.panelY() + l.panelHeight() - 49;
         graphics.fill(l.panelX() + 20, y - 10, l.panelX() + l.panelWidth() - 20,
@@ -401,7 +432,7 @@ public final class SnakeScreen extends Screen {
         int boardAreaX = panelX + 20;
         int boardAreaY = panelY + 76;
         int boardAreaWidth = Math.max(28, panelWidth - 40);
-        int boardAreaHeight = Math.max(18, panelHeight - 150);
+        int boardAreaHeight = Math.max(18, panelHeight - 176);
         int cell = Math.max(1, Math.min(18, Math.min(
             boardAreaWidth / SnakeGame.GRID_WIDTH,
             boardAreaHeight / SnakeGame.GRID_HEIGHT
