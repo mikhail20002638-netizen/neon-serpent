@@ -5,10 +5,7 @@ import com.neonserpent.client.SnakeScreen;
 import com.neonserpent.client.LeaderboardScreen;
 import com.neonserpent.network.LeaderboardPayloads;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import com.neonserpent.game.SnakeGame;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
@@ -25,19 +22,15 @@ public final class NeonSerpentClient implements ClientModInitializer {
 
         ClientPlayNetworking.registerGlobalReceiver(
             LeaderboardPayloads.TopResponse.TYPE,
-            (payload, context) -> LeaderboardScreen.receiveServerEntries(payload.serializedEntries())
+            (payload, context) -> Minecraft.getInstance().execute(
+                () -> LeaderboardScreen.receiveServerEntries(payload.serializedEntries()))
         );
 
-        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (hand != InteractionHand.MAIN_HAND || player.isSpectator()
-                || world.getBlockState(hitResult.getBlockPos()).getBlock() != NeonSerpent.NEON_ARCADE_BLOCK) {
-                return InteractionResult.PASS;
-            }
-            if (world.isClientSide()) {
-                Minecraft.getInstance().setScreen(new SnakeScreen());
-            }
-            return InteractionResult.SUCCESS;
-        });
+        ClientPlayNetworking.registerGlobalReceiver(
+            LeaderboardPayloads.OpenArcade.TYPE,
+            (payload, context) -> Minecraft.getInstance().execute(
+                () -> Minecraft.getInstance().setScreen(new SnakeScreen()))
+        );
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.screen instanceof SnakeScreen) {
