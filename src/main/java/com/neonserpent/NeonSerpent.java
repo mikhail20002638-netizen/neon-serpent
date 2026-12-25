@@ -1,11 +1,8 @@
 package com.neonserpent;
 
 import com.neonserpent.network.LeaderboardNetworking;
-import com.neonserpent.network.LeaderboardPayloads;
 import com.neonserpent.world.NeonArcadeBlock;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.fabricmc.api.ModInitializer;
@@ -52,21 +49,16 @@ public final class NeonSerpent implements ModInitializer {
     public void onInitialize() {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
             .register(entries -> entries.accept(NEON_ARCADE_ITEM));
-        // Handle cabinet clicks on the logical server. SUCCESS on the client
-        // explicitly sends the block-use packet to the server; the server then
-        // confirms the interaction with the OpenArcade payload.
+        // The client opens the UI locally. The server only consumes the
+        // matching interaction so normal block use does not run afterwards.
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (hand != InteractionHand.MAIN_HAND || player.isSpectator()
                 || world.getBlockState(hitResult.getBlockPos()).getBlock() != NEON_ARCADE_BLOCK) {
                 return InteractionResult.PASS;
             }
-            if (world.isClientSide()) {
-                return InteractionResult.SUCCESS;
-            }
-            if (player instanceof ServerPlayer serverPlayer) {
-                ServerPlayNetworking.send(serverPlayer, new LeaderboardPayloads.OpenArcade(0));
-            }
-            return InteractionResult.SUCCESS;
+            return world.isClientSide()
+                ? InteractionResult.PASS
+                : InteractionResult.SUCCESS;
         });
 
         LeaderboardNetworking.initialize();
