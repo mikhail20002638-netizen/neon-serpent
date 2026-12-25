@@ -213,21 +213,20 @@ public final class SnakeScreen extends Screen {
 
         if (game.rewardPopupActive()) {
             String reward = "REWARD DROP: " + game.rewardPopupLabel();
-            int boxWidth = Math.min(l.boardWidth() - 12, font.width(reward) + 28);
             int bannerMaxWidth = Math.max(50, l.panelWidth() - 40);
             String bannerText = fitText(reward, bannerMaxWidth - 18);
-            boxWidth = Math.min(bannerMaxWidth, font.width(bannerText) + 18);
+            int boxWidth = Math.min(bannerMaxWidth, font.width(bannerText) + 18);
             if (boxWidth > 40) {
                 int x = l.panelX() + (l.panelWidth() - boxWidth) / 2;
                 // Keep the reward ticker in the reserved strip above the playfield.
                 int y = l.panelY() + 55;
                 int pulse = (int) (Math.sin(now / 120_000_000.0) * 20 + 20);
+                int accent = pulse > 20 ? LIME : PURPLE;
                 graphics.fill(x - 2, y - 1, x + boxWidth + 2, y + 16, 0xCC11182A);
-                graphics.fill(x - 2, y - 1, x + boxWidth + 2, y + 1,
-                    0xAA50DCAA | Math.min(0x00000000, pulse));
-                graphics.fill(x, y + 14, x + boxWidth, y + 16, PURPLE);
+                graphics.fill(x - 2, y - 1, x + boxWidth + 2, y + 1, accent);
+                graphics.fill(x, y + 14, x + boxWidth, y + 16, accent);
                 graphics.drawCenteredString(font, bannerText, x + boxWidth / 2, y + 4,
-                    (pulse > 20) ? LIME : WHITE);
+                    pulse > 20 ? LIME : WHITE);
             }
         }
     }
