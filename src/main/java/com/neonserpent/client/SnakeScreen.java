@@ -168,6 +168,7 @@ public final class SnakeScreen extends Screen {
         }
 
         drawSnake(graphics, l, partialTick);
+        drawGameplayEffects(graphics, l);
 
         // Tiny corner markers keep the playfield framed without distracting from play.
         graphics.fill(l.boardX() - 7, l.boardY() - 7, l.boardX() + 28, l.boardY() - 5, CYAN);
@@ -180,6 +181,49 @@ public final class SnakeScreen extends Screen {
 
         if (game.mode() != Mode.RUNNING) {
             drawBoardOverlay(graphics, l);
+        }
+    }
+
+
+    private void drawGameplayEffects(GuiGraphics graphics, Layout l) {
+        int centerX = l.boardX() + l.boardWidth() / 2;
+        int centerY = l.boardY() + l.boardHeight() / 2;
+        long now = System.nanoTime();
+
+        if (game.scorePopupActive() && game.mode() == Mode.RUNNING) {
+            float shimmer = 0.75f + (float) Math.sin(now / 70_000_000.0) * 0.25f;
+            int color = shimmer > 0.8f ? LIME : CYAN;
+            String points = "+" + game.scorePopupPoints();
+            int textWidth = font.width(points);
+            int popupY = centerY - 38;
+            graphics.fill(centerX - textWidth / 2 - 12, popupY - 6,
+                centerX + textWidth / 2 + 12, popupY + 13, 0xBB071722);
+            graphics.fill(centerX - textWidth / 2 - 12, popupY - 6,
+                centerX + textWidth / 2 + 12, popupY - 4, color);
+            graphics.drawCenteredString(font, points, centerX, popupY, color);
+            // Neon spark pixels around the floating score.
+            for (int i = 0; i < 6; i++) {
+                int sx = centerX + (int) (Math.sin(now / 90_000_000.0 + i * 1.7) * (18 + i * 3));
+                int sy = popupY + (int) (Math.cos(now / 80_000_000.0 + i) * 8);
+                graphics.fill(sx, sy, sx + 2, sy + 2, i % 2 == 0 ? LIME : PURPLE);
+            }
+        }
+
+        if (game.rewardPopupActive()) {
+            String reward = "REWARD DROP: " + game.rewardPopupLabel();
+            int boxWidth = Math.min(l.boardWidth() - 12, font.width(reward) + 28);
+            if (boxWidth > 40) {
+                int x = centerX - boxWidth / 2;
+                int y = l.boardY() + 10;
+                int pulse = (int) (Math.sin(now / 120_000_000.0) * 20 + 20);
+                int glow = 0xAA;
+                graphics.fill(x - 3, y - 5, x + boxWidth + 3, y + 22, 0xCC11182A);
+                graphics.fill(x - 3, y - 5, x + boxWidth + 3, y - 2,
+                    (glow << 24) | (80 << 16) | (220 << 8) | Math.min(255, 170 + pulse));
+                graphics.fill(x, y + 20, x + boxWidth, y + 22, PURPLE);
+                graphics.drawCenteredString(font, reward, centerX, y + 4, WHITE);
+                graphics.drawCenteredString(font, "MILESTONE REWARD!", centerX, y + 14, LIME);
+            }
         }
     }
 
