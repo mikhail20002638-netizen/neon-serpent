@@ -1,6 +1,7 @@
 package com.neonserpent;
 
 import com.neonserpent.network.LeaderboardNetworking;
+import com.neonserpent.network.LeaderboardPayloads;
 import com.neonserpent.world.NeonArcadeBlock;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
