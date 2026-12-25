@@ -123,6 +123,7 @@ public final class SnakeGame {
     private String rewardPopupLabel = "";
     private long rewardPopupUntil;
     private SnakeSkin selectedSkin = SnakeSkin.CLASSIC;
+    private final Set<SnakeSkin> seenSkinUnlocks = new HashSet<>();
 
     private SnakeGame() {
         resetRound();
@@ -154,6 +155,7 @@ public final class SnakeGame {
         }
         loadRelics();
         loadSelectedSkin();
+        loadSeenSkinUnlocks();
     }
 
     public void clientTick() {
@@ -635,6 +637,57 @@ public final class SnakeGame {
         selectedSkin = skin;
         saveSelectedSkin();
         return true;
+    }
+
+    /** Skins unlocked by BEST but not yet acknowledged in the skins screen. */
+    public List<SnakeSkin> newlyUnlockedSkins() {
+        return List.of(SnakeSkin.values()).stream()
+            .filter(skin -> skin.unlockScore() > 0)
+            .filter(this::isSkinUnlocked)
+            .filter(skin -> !seenSkinUnlocks.contains(skin))
+            .toList();
+    }
+
+    public void acknowledgeSkinUnlocks() {
+        for (SnakeSkin skin : SnakeSkin.values()) {
+            if (skin.unlockScore() > 0 && isSkinUnlocked(skin)) {
+                seenSkinUnlocks.add(skin);
+            }
+        }
+        saveSeenSkinUnlocks();
+    }
+
+    private void loadSeenSkinUnlocks() {
+        Path file = seenSkinsFile();
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        try {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                try {
+                    seenSkinUnlocks.add(SnakeSkin.valueOf(line.trim()));
+                } catch (IllegalArgumentException ignored) {
+                    // Ignore old or unknown skin names after skin collection updates.
+                }
+            }
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not load seen skins: " + exception.getMessage());
+        }
+    }
+
+    private void saveSeenSkinUnlocks() {
+        Path file = seenSkinsFile();
+        try {
+            Files.createDirectories(file.getParent());
+            List<String> lines = seenSkinUnlocks.stream().map(Enum::name).toList();
+            Files.write(file, lines, StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not save seen skins: " + exception.getMessage());
+        }
+    }
+
+    private Path seenSkinsFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-seen-skins.txt");
     }
 
     private void loadSelectedSkin() {
