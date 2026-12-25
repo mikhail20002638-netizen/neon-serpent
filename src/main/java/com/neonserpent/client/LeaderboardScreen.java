@@ -50,11 +50,13 @@ public final class LeaderboardScreen extends Screen {
             return;
         }
 
-        // If leaving a run just recorded a score, submit it before requesting the table.
+        // Sync the player's local best on demand, then fetch the server's ranking.
+        // The server keeps the higher score already stored for this UUID.
         if (ClientPlayNetworking.canSend(LeaderboardPayloads.SubmitScore.TYPE)) {
             int pendingScore = SnakeGame.get().drainPendingServerSubmission();
-            if (pendingScore > 0) {
-                ClientPlayNetworking.send(new LeaderboardPayloads.SubmitScore(pendingScore));
+            int bestScore = Math.max(pendingScore, SnakeGame.get().bestScore());
+            if (bestScore > 0) {
+                ClientPlayNetworking.send(new LeaderboardPayloads.SubmitScore(bestScore));
             }
         }
         ClientPlayNetworking.send(new LeaderboardPayloads.RequestTop(0));
