@@ -122,6 +122,7 @@ public final class SnakeGame {
     private long scorePopupUntil;
     private String rewardPopupLabel = "";
     private long rewardPopupUntil;
+    private SnakeSkin selectedSkin = SnakeSkin.CLASSIC;
 
     private SnakeGame() {
         resetRound();
@@ -152,6 +153,7 @@ public final class SnakeGame {
             }
         }
         loadRelics();
+        loadSelectedSkin();
     }
 
     public void clientTick() {
@@ -618,6 +620,51 @@ public final class SnakeGame {
         return List.copyOf(topScores);
     }
 
+    public SnakeSkin selectedSkin() {
+        return selectedSkin;
+    }
+
+    public boolean isSkinUnlocked(SnakeSkin skin) {
+        return skin != null && bestScore() >= skin.unlockScore();
+    }
+
+    public boolean selectSkin(SnakeSkin skin) {
+        if (!isSkinUnlocked(skin)) {
+            return false;
+        }
+        selectedSkin = skin;
+        saveSelectedSkin();
+        return true;
+    }
+
+    private void loadSelectedSkin() {
+        Path file = skinFile();
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        try {
+            SnakeSkin saved = SnakeSkin.valueOf(Files.readString(file, StandardCharsets.UTF_8).trim());
+            selectedSkin = isSkinUnlocked(saved) ? saved : SnakeSkin.CLASSIC;
+        } catch (IOException | IllegalArgumentException exception) {
+            selectedSkin = SnakeSkin.CLASSIC;
+            System.err.println("[Neon Serpent] Could not load selected skin: " + exception.getMessage());
+        }
+    }
+
+    private void saveSelectedSkin() {
+        Path file = skinFile();
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, selectedSkin.name(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not save selected skin: " + exception.getMessage());
+        }
+    }
+
+    private Path skinFile() {
+        return FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-skin.txt");
+    }
+
     public Mode mode() {
         return mode;
     }
@@ -634,6 +681,28 @@ public final class SnakeGame {
             case COMPLETE -> "MAX SCORE";
             case GAME_OVER -> "GAME OVER";
         };
+    }
+
+    public enum SnakeSkin {
+        CLASSIC("CLASSIC NEON", 0),
+        MAGMA("HELLFIRE MAGMA", 300),
+        ENDER("ENDER VOID", 500);
+
+        private final String displayName;
+        private final int unlockScore;
+
+        SnakeSkin(String displayName, int unlockScore) {
+            this.displayName = displayName;
+            this.unlockScore = unlockScore;
+        }
+
+        public String displayName() {
+            return displayName;
+        }
+
+        public int unlockScore() {
+            return unlockScore;
+        }
     }
 
     public enum FoodType {
