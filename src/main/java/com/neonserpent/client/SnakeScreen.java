@@ -84,7 +84,7 @@ public final class SnakeScreen extends Screen {
             graphics.drawString(font, "APPLE +10   GOLDEN +20   ENDER CRYSTAL +40", x, y + 18, MUTED, false);
         }
         if (l.panelWidth() >= 360) {
-            graphics.drawString(font, "MOVE: WASD / ARROWS     ESC: PAUSE + CLOSE", x, y + 34, PURPLE, false);
+            graphics.drawString(font, "MOVE: WASD / ARROWS     ESC: PAUSE + CLOSE", x, y + 28, PURPLE, false);
         }
 
         int right = l.panelX() + l.panelWidth() - 22;
