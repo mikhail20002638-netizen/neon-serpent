@@ -51,15 +51,16 @@ public final class NeonSerpent implements ModInitializer {
     public void onInitialize() {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
             .register(entries -> entries.accept(NEON_ARCADE_ITEM));
-        // Handle the cabinet on the authoritative server. The client deliberately
-        // returns PASS so the normal block-use packet reaches this callback.
+        // Handle cabinet clicks on the logical server. SUCCESS on the client
+        // explicitly sends the block-use packet to the server; the server then
+        // confirms the interaction with the OpenArcade payload.
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (hand != InteractionHand.MAIN_HAND || player.isSpectator()
                 || world.getBlockState(hitResult.getBlockPos()).getBlock() != NEON_ARCADE_BLOCK) {
                 return InteractionResult.PASS;
             }
             if (world.isClientSide()) {
-                return InteractionResult.PASS;
+                return InteractionResult.SUCCESS;
             }
             if (player instanceof ServerPlayer serverPlayer) {
                 ServerPlayNetworking.send(serverPlayer, new LeaderboardPayloads.OpenArcade(0));
