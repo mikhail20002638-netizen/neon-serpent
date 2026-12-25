@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IRI",
+    "RLR",
+    "IGI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "L": "minecraft:redstone_lamp",
+    "G": "minecraft:glowstone"
+  },
+  "result": {
+    "id": "neon_serpent:neon_arcade",
+    "count": 1
+  }
+}
