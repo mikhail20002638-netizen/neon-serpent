@@ -3,12 +3,14 @@ package com.neonserpent;
 import com.neonserpent.network.LeaderboardNetworking;
 import com.neonserpent.world.NeonArcadeBlock;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -42,6 +44,8 @@ public final class NeonSerpent implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
+            .register(entries -> entries.accept(NEON_ARCADE_ITEM));
         LeaderboardNetworking.initialize();
     }
 }
