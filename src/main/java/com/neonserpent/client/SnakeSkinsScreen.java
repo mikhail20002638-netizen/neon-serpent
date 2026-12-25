@@ -101,9 +101,9 @@ public final class SnakeSkinsScreen extends Screen {
             equipped ? LIME : unlocked ? WHITE : MUTED, false);
 
         String unlockText = skin.unlockScore() == 0
-            ? "AVAILABLE FROM START"
-            : unlocked ? "UNLOCKED // BEST " + skin.unlockScore()
-                       : "LOCKED // NEED BEST " + skin.unlockScore();
+            ? "AVAILABLE"
+            : unlocked ? "UNLOCKED " + skin.unlockScore() + "+"
+                       : "NEED BEST " + skin.unlockScore();
         graphics.drawString(font, fitText(unlockText, textMax), textX, y + 18,
             unlocked ? PURPLE : MUTED, false);
 
