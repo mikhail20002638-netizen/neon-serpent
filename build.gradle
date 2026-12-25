@@ -42,6 +42,12 @@ java {
 
 def archiveProjectName = project.name.toString()
 jar {
+    // Never ship runtime player progress in a distributable mod JAR.
+    exclude '**/neon-serpent-scores.txt'
+    exclude '**/neon-serpent-relics.txt'
+    exclude '**/neon-serpent-skin.txt'
+    exclude '**/neon-serpent-seen-skins.txt'
+
     from('LICENSE') {
         rename { fileName -> "${fileName}_${archiveProjectName}" }
     }
