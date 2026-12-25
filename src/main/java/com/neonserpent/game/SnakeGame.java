@@ -575,7 +575,7 @@ public final class SnakeGame {
         bossWaveRemainingMillis = 0L;
         bossProjectileMoveAccumulatorMillis = 0L;
         bossProjectileSpawnRemainingMillis = 0L;
-        queuedBossWave = false;
+        queuedBossWaves = 0;
         bossProjectiles.clear();
         gameOverReason = reason;
         mode = Mode.GAME_OVER;
