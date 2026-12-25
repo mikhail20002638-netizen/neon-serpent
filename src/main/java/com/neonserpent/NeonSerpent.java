@@ -2,6 +2,11 @@ package com.neonserpent;
 
 import com.neonserpent.network.LeaderboardNetworking;
 import com.neonserpent.world.NeonArcadeBlock;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.core.Registry;
@@ -46,6 +51,22 @@ public final class NeonSerpent implements ModInitializer {
     public void onInitialize() {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
             .register(entries -> entries.accept(NEON_ARCADE_ITEM));
+        // Handle the cabinet on the authoritative server. The client deliberately
+        // returns PASS so the normal block-use packet reaches this callback.
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (hand != InteractionHand.MAIN_HAND || player.isSpectator()
+                || world.getBlockState(hitResult.getBlockPos()).getBlock() != NEON_ARCADE_BLOCK) {
+                return InteractionResult.PASS;
+            }
+            if (world.isClientSide()) {
+                return InteractionResult.PASS;
+            }
+            if (player instanceof ServerPlayer serverPlayer) {
+                ServerPlayNetworking.send(serverPlayer, new LeaderboardPayloads.OpenArcade(0));
+            }
+            return InteractionResult.SUCCESS;
+        });
+
         LeaderboardNetworking.initialize();
     }
 }
