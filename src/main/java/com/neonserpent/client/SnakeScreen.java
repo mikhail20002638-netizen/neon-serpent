@@ -128,14 +128,14 @@ public final class SnakeScreen extends Screen {
         int x = l.recipeX();
         int y = l.recipeY();
         int w = l.recipeWidth();
-        int h = 244;
+        int h = 172;
 
         graphics.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0x8838E8D0);
         graphics.fill(x, y, x + w, y + h, 0xF40A1019);
         graphics.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0C1722);
-        graphics.drawCenteredString(font, "CRAFTING RECIPE", x + w / 2, y + 9, CYAN);
-        graphics.fill(x + 10, y + 25, x + w - 10, y + 26, 0x6638E8D0);
-        graphics.drawCenteredString(font, "CRAFTING TABLE", x + w / 2, y + 32, MUTED);
+        graphics.drawCenteredString(font, "ARCADE RECIPE", x + w / 2, y + 7, CYAN);
+        graphics.fill(x + 10, y + 21, x + w - 10, y + 22, 0x6638E8D0);
+        graphics.drawCenteredString(font, "CRAFTING TABLE", x + w / 2, y + 25, MUTED);
 
         // Exact 3x3 pattern from data/neon_serpent/recipe/neon_arcade.json.
         ItemStack[] pattern = {
@@ -143,11 +143,11 @@ public final class SnakeScreen extends Screen {
             REDSTONE_ITEM, REDSTONE_LAMP_ITEM, REDSTONE_ITEM,
             IRON_INGOT_ITEM, GLOWSTONE_ITEM, IRON_INGOT_ITEM
         };
-        int cell = 23;
-        int gap = 3;
+        int cell = 16;
+        int gap = 2;
         int gridSize = cell * 3 + gap * 2;
-        int gridX = x + 9;
-        int gridY = y + 51;
+        int gridX = x + 8;
+        int gridY = y + 42;
 
         for (int i = 0; i < pattern.length; i++) {
             int gx = gridX + (i % 3) * (cell + gap);
@@ -155,29 +155,29 @@ public final class SnakeScreen extends Screen {
             graphics.fill(gx, gy, gx + cell, gy + cell, 0xFF182A36);
             graphics.fill(gx, gy, gx + cell, gy + 1, 0xAA7893A5);
             graphics.fill(gx, gy + cell - 1, gx + cell, gy + cell, 0xFF061019);
-            drawBlock(graphics, pattern[i], gx + 2, gy + 2, cell - 4, 1.0f);
+            drawBlock(graphics, pattern[i], gx + 1, gy + 1, cell - 2, 1.0f);
         }
 
-        int outputX = x + w - 38;
-        int outputY = gridY + (gridSize - 29) / 2;
-        graphics.drawCenteredString(font, ">", x + 101, gridY + gridSize / 2 - 4, CYAN);
-        graphics.drawCenteredString(font, "OUTPUT", outputX + 14, gridY - 12, MUTED);
-        graphics.fill(outputX, outputY, outputX + 29, outputY + 29, 0xFF182A36);
-        graphics.fill(outputX, outputY, outputX + 29, outputY + 1, 0xAA7893A5);
-        drawBlock(graphics, ARCADE_ITEM, outputX + 3, outputY + 3, 23, 1.0f);
+        int outputX = x + w - 31;
+        int outputY = gridY + (gridSize - 24) / 2;
+        graphics.drawCenteredString(font, ">", x + 99, gridY + gridSize / 2 - 4, CYAN);
+        graphics.drawCenteredString(font, "OUT", outputX + 12, gridY - 9, MUTED);
+        graphics.fill(outputX, outputY, outputX + 24, outputY + 24, 0xFF182A36);
+        graphics.fill(outputX, outputY, outputX + 24, outputY + 1, 0xAA7893A5);
+        drawBlock(graphics, ARCADE_ITEM, outputX + 2, outputY + 2, 20, 1.0f);
 
-        graphics.fill(x + 10, y + 139, x + w - 10, y + 140, 0x6638E8D0);
-        graphics.drawCenteredString(font, "INGREDIENTS", x + w / 2, y + 146, PURPLE);
-        drawRecipeIngredient(graphics, IRON_INGOT_ITEM, "4x IRON INGOT", x, y + 164, w);
-        drawRecipeIngredient(graphics, REDSTONE_ITEM, "3x REDSTONE", x, y + 182, w);
-        drawRecipeIngredient(graphics, REDSTONE_LAMP_ITEM, "1x REDSTONE LAMP", x, y + 200, w);
-        drawRecipeIngredient(graphics, GLOWSTONE_ITEM, "1x GLOWSTONE", x, y + 218, w);
+        graphics.fill(x + 10, y + 95, x + w - 10, y + 96, 0x6638E8D0);
+        graphics.drawCenteredString(font, "INGREDIENTS", x + w / 2, y + 100, PURPLE);
+        drawRecipeIngredient(graphics, IRON_INGOT_ITEM, "4x IRON INGOT", x, y + 116, w);
+        drawRecipeIngredient(graphics, REDSTONE_ITEM, "3x REDSTONE", x, y + 130, w);
+        drawRecipeIngredient(graphics, REDSTONE_LAMP_ITEM, "1x REDSTONE LAMP", x, y + 144, w);
+        drawRecipeIngredient(graphics, GLOWSTONE_ITEM, "1x GLOWSTONE", x, y + 158, w);
     }
 
     private void drawRecipeIngredient(GuiGraphics graphics, ItemStack icon, String label,
                                       int x, int y, int width) {
-        drawBlock(graphics, icon, x + 11, y - 2, 16, 1.0f);
-        graphics.drawString(font, fitText(label, width - 43), x + 32, y + 2, WHITE, false);
+        drawBlock(graphics, icon, x + 11, y - 1, 13, 1.0f);
+        graphics.drawString(font, fitText(label, width - 40), x + 29, y + 2, WHITE, false);
     }
 
     private void drawComboBadge(GuiGraphics graphics, String label, int x, int y) {
@@ -521,8 +521,9 @@ public final class SnakeScreen extends Screen {
         int boardHeight = cell * SnakeGame.GRID_HEIGHT;
         int recipeWidth = 168;
         int recipeGap = 12;
+        int recipeHeight = 172;
         int spareWidth = boardAreaWidth - boardWidth;
-        boolean recipeSidebarVisible = boardHeight >= 244
+        boolean recipeSidebarVisible = boardHeight >= recipeHeight
             && spareWidth >= recipeWidth + recipeGap;
 
         // When the sidebar fits, center the board + sidebar as one group.
@@ -549,7 +550,6 @@ public final class SnakeScreen extends Screen {
         HitBox odds = new HitBox(oddsX, buttonY, oddsWidth, 28);
         HitBox skins = new HitBox(skinsX, buttonY, skinsWidth, 28);
         int recipeX = boardX + boardWidth + recipeGap;
-        int recipeHeight = 244;
         int recipeY = recipeSidebarVisible
             ? boardY + (boardHeight - recipeHeight) / 2
             : 0;
