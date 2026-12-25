@@ -7,10 +7,10 @@
     "IGI"
   ],
   "key": {
-    "I": { "item": "minecraft:iron_ingot" },
-    "R": { "item": "minecraft:redstone" },
-    "L": { "item": "minecraft:redstone_lamp" },
-    "G": { "item": "minecraft:glowstone" }
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "L": "minecraft:redstone_lamp",
+    "G": "minecraft:glowstone"
   },
   "result": {
     "id": "neon_serpent:neon_arcade",
