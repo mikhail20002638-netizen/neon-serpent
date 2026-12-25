@@ -1,6 +1,5 @@
 package com.neonserpent;
 
-import com.neonserpent.network.LeaderboardNetworking;
 import com.neonserpent.world.NeonArcadeBlock;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionHand;
@@ -18,7 +17,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
-/** Common entrypoint: block registration and server-side leaderboard networking. */
+/** Common entrypoint: registers the craftable arcade cabinet. */
 public final class NeonSerpent implements ModInitializer {
     public static final String MOD_ID = "neon_serpent";
 
@@ -61,6 +60,5 @@ public final class NeonSerpent implements ModInitializer {
                 : InteractionResult.SUCCESS;
         });
 
-        LeaderboardNetworking.initialize();
     }
 }

@@ -2,9 +2,6 @@ package com.neonserpent;
 
 import com.mojang.brigadier.Command;
 import com.neonserpent.client.SnakeScreen;
-import com.neonserpent.client.LeaderboardScreen;
-import com.neonserpent.network.LeaderboardPayloads;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -36,12 +33,6 @@ public final class NeonSerpentClient implements ClientModInitializer {
         });
 
 
-        ClientPlayNetworking.registerGlobalReceiver(
-            LeaderboardPayloads.TopResponse.TYPE,
-            (payload, context) -> Minecraft.getInstance().execute(
-                () -> LeaderboardScreen.receiveServerEntries(payload.serializedEntries()))
-        );
-
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.screen instanceof SnakeScreen) {
                 SnakeGame.get().clientTick();
@@ -56,14 +47,6 @@ public final class NeonSerpentClient implements ClientModInitializer {
                 }
             }
 
-            // Submit newly recorded runs to the current world's shared TOP table.
-            if (client.player != null
-                && ClientPlayNetworking.canSend(LeaderboardPayloads.SubmitScore.TYPE)) {
-                int pendingScore = SnakeGame.get().drainPendingServerSubmission();
-                if (pendingScore > 0) {
-                    ClientPlayNetworking.send(new LeaderboardPayloads.SubmitScore(pendingScore));
-                }
-            }
         });
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->

@@ -7,8 +7,7 @@ A cyberpunk Snake arcade mod for **Minecraft 1.21.11 + Fabric**.
 - Open the arcade with `/snake` or right-click a crafted **Neon Arcade Cabinet** in the world.
 - Craft and place the cabinet in Survival; it faces the player when placed.
 - Neon cabinet model is built from vanilla Minecraft textures; no custom texture pack is required.
-- Five-button arcade menu: START, NEW GAME, ODDS, SKINS and TOP.
-- TOP shows the best 10 player scores saved by the current world/server.
+- Four-button arcade menu: START, NEW GAME, ODDS and SKINS.
 - Snake segments and food use vanilla Minecraft block and item textures.
 - Smooth movement with WASD or arrow keys.
 - Apples (+10), golden apples (+20), and rare energy crystals (+40).
@@ -32,18 +31,6 @@ I G I
 - **G** — Glowstone
 
 This crafts one **Neon Arcade Cabinet**. Place it in the world and right-click it to open the arcade.
-
-## TOP leaderboard
-
-TOP is a **per-world/per-server** leaderboard, not a global Minecraft-wide ranking. It stores one best score per player UUID in:
-
-```
-<world folder>/data/neon_serpent_top.tsv
-```
-
-For multiplayer, install Neon Serpent and Fabric API on the server and on each player's client. Everyone connected to that same server then sees the same TOP 10. In single-player, the integrated server stores the table in that world's save.
-
-Scores are submitted by the client when a run is recorded or when TOP is opened. The server stores the reported best score and player name, but the game is client-run, so this is not an anti-cheat verified competition.
 
 ## Requirements
 
@@ -81,7 +68,7 @@ The GitHub Actions workflow builds the mod on every push and pull request. Downl
 
 ## Player progress
 
-Personal scores, relic totals, selected skin and skin-unlock notifications stay in the local Minecraft instance's `config` directory (`neon-serpent-*.txt`). These files are not included in the distributable JAR. The multiplayer TOP table is saved separately by each world/server as described above.
+Personal scores, relic totals, selected skin and skin-unlock notifications stay in the local Minecraft instance's `config` directory (`neon-serpent-*.txt`). These files are not included in the distributable JAR.
 
 ## License
 

@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
-/** Owns the Snake simulation, collectibles, milestone rewards and leaderboard. */
+/** Owns the Snake simulation, collectibles, milestone rewards and local records. */
 public final class SnakeGame {
     public static final int GRID_WIDTH = 28;
     public static final int GRID_HEIGHT = 18;
@@ -112,7 +112,6 @@ public final class SnakeGame {
     private int score;
     private int foodCollected;
     private int recordedSessionScore;
-    private int pendingServerSubmission;
     private int rewardsEarnedThisRun;
     private int totalRelics;
     private long rewardNotificationUntil;
@@ -459,16 +458,8 @@ public final class SnakeGame {
             topScores.add(score);
         }
         recordedSessionScore = score;
-        pendingServerSubmission = Math.max(pendingServerSubmission, score);
         sortAndTrimScores();
         saveRecords();
-    }
-
-    /** Returns the latest locally recorded score waiting to be sent to a world server. */
-    public int drainPendingServerSubmission() {
-        int pending = pendingServerSubmission;
-        pendingServerSubmission = 0;
-        return pending;
     }
 
     private void sortAndTrimScores() {
