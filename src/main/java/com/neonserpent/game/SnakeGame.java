@@ -63,7 +63,7 @@ public final class SnakeGame {
         new ItemStackReward(Items.CONDUIT, 1, 1, "Conduit"),
         new ItemStackReward(Items.DRAGON_EGG, 1, 1, "Dragon Egg"),
         new ItemStackReward(Items.TRIDENT, 1, 1, "Trident"),
-        new ItemStackReward(Items.MACE, 1, 1, "Mace")
+        new ItemStackReward(Items.MACE, 1, 2, "Mace")
     );
 
     // Premium-only pool unlocked at 300 points. Every entry is a valuable reward.
