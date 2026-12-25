@@ -112,6 +112,7 @@ public final class SnakeGame {
     private int score;
     private int foodCollected;
     private int recordedSessionScore;
+    private int pendingServerSubmission;
     private int rewardsEarnedThisRun;
     private int totalRelics;
     private long rewardNotificationUntil;
@@ -458,8 +459,16 @@ public final class SnakeGame {
             topScores.add(score);
         }
         recordedSessionScore = score;
+        pendingServerSubmission = Math.max(pendingServerSubmission, score);
         sortAndTrimScores();
         saveRecords();
+    }
+
+    /** Returns the latest locally recorded score waiting to be sent to a world server. */
+    public int drainPendingServerSubmission() {
+        int pending = pendingServerSubmission;
+        pendingServerSubmission = 0;
+        return pending;
     }
 
     private void sortAndTrimScores() {
