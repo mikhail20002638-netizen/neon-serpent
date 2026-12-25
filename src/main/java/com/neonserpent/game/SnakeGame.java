@@ -124,7 +124,7 @@ public final class SnakeGame {
     private long bossWaveRemainingMillis;
     private long bossProjectileMoveAccumulatorMillis;
     private long bossProjectileSpawnRemainingMillis;
-    private boolean queuedBossWave;
+    private int queuedBossWaves;
     private final List<BossProjectile> bossProjectiles = new ArrayList<>();
     private GameOverReason gameOverReason = GameOverReason.WALL;
     private Direction direction = Direction.RIGHT;
@@ -272,7 +272,7 @@ public final class SnakeGame {
         bossWaveRemainingMillis = 0L;
         bossProjectileMoveAccumulatorMillis = 0L;
         bossProjectileSpawnRemainingMillis = 0L;
-        queuedBossWave = false;
+        queuedBossWaves = 0;
         bossProjectiles.clear();
         food = null;
         foodType = FoodType.APPLE;
@@ -397,8 +397,9 @@ public final class SnakeGame {
     private void checkBossWaveThresholds() {
         while (score >= nextBossWaveScore) {
             nextBossWaveScore += BOSS_WAVE_SCORE_INTERVAL;
-            if (bossWarningRemainingMillis > 0L || bossWaveRemainingMillis > 0L) {
-                queuedBossWave = true;
+            if (bossWarningRemainingMillis > 0L || bossWaveRemainingMillis > 0L
+                || queuedBossWaves > 0) {
+                queuedBossWaves++;
             } else {
                 startBossWarning();
             }
@@ -543,10 +544,10 @@ public final class SnakeGame {
         // A Boss Wave bonus can itself cross another 500-point boundary.
         while (score >= nextBossWaveScore) {
             nextBossWaveScore += BOSS_WAVE_SCORE_INTERVAL;
-            queuedBossWave = true;
+            queuedBossWaves++;
         }
-        if (queuedBossWave) {
-            queuedBossWave = false;
+        if (queuedBossWaves > 0) {
+            queuedBossWaves--;
             startBossWarning();
         }
     }
