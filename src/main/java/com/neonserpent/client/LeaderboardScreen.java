@@ -24,8 +24,8 @@ public final class LeaderboardScreen extends Screen {
     private static final int PURPLE = 0xFFB18AFF;
     private static final int LIME = 0xFFB7F36B;
 
-    private static List<Entry> serverEntries = List.of();
-    private static boolean receivedServerResponse;
+    private static volatile List<Entry> serverEntries = List.of();
+    private static volatile boolean receivedServerResponse;
 
     private final Screen parent;
     private HitBox refreshButton = HitBox.EMPTY;
