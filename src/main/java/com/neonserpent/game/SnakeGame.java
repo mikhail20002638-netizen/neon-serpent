@@ -27,27 +27,71 @@ public final class SnakeGame {
     private final Random random = new Random();
     private final List<Integer> topScores = new ArrayList<>();
     private final List<ItemStackReward> pendingRewards = new ArrayList<>();
+    // Standard rewards before the player reaches 300 points.
     private static final List<ItemStackReward> REWARD_TABLE = List.of(
-        new ItemStackReward(Items.DIAMOND, 5, 16, "5 Diamonds"),
-        new ItemStackReward(Items.DIAMOND_BLOCK, 1, 9, "Diamond Block"),
-        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 12, "2 Netherite Scrap"),
-        new ItemStackReward(Items.NETHERITE_INGOT, 1, 8, "Netherite Ingot"),
-        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 5, "Netherite Upgrade"),
-        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 4, "Totem of Undying"),
-        new ItemStackReward(Items.ELYTRA, 1, 1, "Elytra"),
-        new ItemStackReward(Items.BEACON, 1, 2, "Beacon"),
-        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 5, "Enchanted Golden Apple"),
-        new ItemStackReward(Items.ENDER_CHEST, 1, 8, "Ender Chest"),
-        new ItemStackReward(Items.SHULKER_BOX, 1, 5, "Shulker Box"),
-        new ItemStackReward(Items.ANCIENT_DEBRIS, 2, 5, "2 Ancient Debris"),
+        new ItemStackReward(Items.DIAMOND, 5, 10, "5 Diamonds"),
+        new ItemStackReward(Items.DIAMOND, 16, 5, "16 Diamonds"),
+        new ItemStackReward(Items.DIAMOND_BLOCK, 1, 5, "Diamond Block"),
+        new ItemStackReward(Items.DIAMOND_BLOCK, 3, 2, "3 Diamond Blocks"),
+        new ItemStackReward(Items.DIAMOND_SWORD, 1, 4, "Diamond Sword"),
+        new ItemStackReward(Items.DIAMOND_PICKAXE, 1, 4, "Diamond Pickaxe"),
+        new ItemStackReward(Items.DIAMOND_AXE, 1, 2, "Diamond Axe"),
+        new ItemStackReward(Items.DIAMOND_HELMET, 1, 2, "Diamond Helmet"),
+        new ItemStackReward(Items.DIAMOND_CHESTPLATE, 1, 2, "Diamond Chestplate"),
+        new ItemStackReward(Items.DIAMOND_LEGGINGS, 1, 2, "Diamond Leggings"),
+        new ItemStackReward(Items.DIAMOND_BOOTS, 1, 2, "Diamond Boots"),
+        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 8, "2 Netherite Scrap"),
+        new ItemStackReward(Items.ANCIENT_DEBRIS, 2, 6, "2 Ancient Debris"),
+        new ItemStackReward(Items.NETHERITE_INGOT, 1, 7, "Netherite Ingot"),
+        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 4, "Netherite Upgrade"),
         new ItemStackReward(Items.NETHERITE_BLOCK, 1, 1, "Netherite Block"),
-        new ItemStackReward(Items.DIAMOND_SWORD, 1, 5, "Diamond Sword"),
-        new ItemStackReward(Items.GOLDEN_CARROT, 8, 5, "8 Golden Carrots"),
-        new ItemStackReward(Items.HEART_OF_THE_SEA, 1, 3, "Heart of the Sea"),
-        new ItemStackReward(Items.CONDUIT, 1, 2, "Conduit"),
+        new ItemStackReward(Items.NETHERITE_SWORD, 1, 2, "Netherite Sword"),
+        new ItemStackReward(Items.NETHERITE_PICKAXE, 1, 2, "Netherite Pickaxe"),
+        new ItemStackReward(Items.NETHERITE_AXE, 1, 1, "Netherite Axe"),
+        new ItemStackReward(Items.NETHERITE_HELMET, 1, 1, "Netherite Helmet"),
+        new ItemStackReward(Items.NETHERITE_CHESTPLATE, 1, 1, "Netherite Chestplate"),
+        new ItemStackReward(Items.NETHERITE_LEGGINGS, 1, 1, "Netherite Leggings"),
+        new ItemStackReward(Items.NETHERITE_BOOTS, 1, 1, "Netherite Boots"),
+        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 5, "Totem of Undying"),
+        new ItemStackReward(Items.ELYTRA, 1, 1, "Elytra"),
+        new ItemStackReward(Items.BEACON, 1, 3, "Beacon"),
+        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 4, "Enchanted Golden Apple"),
+        new ItemStackReward(Items.ENDER_CHEST, 1, 3, "Ender Chest"),
+        new ItemStackReward(Items.SHULKER_BOX, 1, 3, "Shulker Box"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 8, 1, "8 Golden Carrots"),
+        new ItemStackReward(Items.HEART_OF_THE_SEA, 1, 1, "Heart of the Sea"),
+        new ItemStackReward(Items.CONDUIT, 1, 1, "Conduit"),
         new ItemStackReward(Items.DRAGON_EGG, 1, 1, "Dragon Egg"),
-        new ItemStackReward(Items.TRIDENT, 1, 2, "Trident"),
+        new ItemStackReward(Items.TRIDENT, 1, 1, "Trident"),
         new ItemStackReward(Items.MACE, 1, 1, "Mace")
+    );
+
+    // Premium-only pool unlocked at 300 points. Every entry is a valuable reward.
+    private static final List<ItemStackReward> SUPER_REWARD_TABLE = List.of(
+        new ItemStackReward(Items.NETHERITE_SCRAP, 4, 10, "4 Netherite Scrap"),
+        new ItemStackReward(Items.ANCIENT_DEBRIS, 4, 8, "4 Ancient Debris"),
+        new ItemStackReward(Items.NETHERITE_INGOT, 2, 12, "2 Netherite Ingots"),
+        new ItemStackReward(Items.NETHERITE_BLOCK, 2, 5, "2 Netherite Blocks"),
+        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 8, "Netherite Upgrade"),
+        new ItemStackReward(Items.NETHERITE_SWORD, 1, 4, "Netherite Sword"),
+        new ItemStackReward(Items.NETHERITE_PICKAXE, 1, 4, "Netherite Pickaxe"),
+        new ItemStackReward(Items.NETHERITE_AXE, 1, 3, "Netherite Axe"),
+        new ItemStackReward(Items.NETHERITE_HELMET, 1, 2, "Netherite Helmet"),
+        new ItemStackReward(Items.NETHERITE_CHESTPLATE, 1, 2, "Netherite Chestplate"),
+        new ItemStackReward(Items.NETHERITE_LEGGINGS, 1, 2, "Netherite Leggings"),
+        new ItemStackReward(Items.NETHERITE_BOOTS, 1, 2, "Netherite Boots"),
+        new ItemStackReward(Items.DIAMOND, 32, 8, "32 Diamonds"),
+        new ItemStackReward(Items.DIAMOND_BLOCK, 3, 5, "3 Diamond Blocks"),
+        new ItemStackReward(Items.DIAMOND_SWORD, 1, 3, "Diamond Sword"),
+        new ItemStackReward(Items.DIAMOND_PICKAXE, 1, 3, "Diamond Pickaxe"),
+        new ItemStackReward(Items.DIAMOND_CHESTPLATE, 1, 2, "Diamond Chestplate"),
+        new ItemStackReward(Items.ELYTRA, 1, 6, "Elytra"),
+        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 5, "Totem of Undying"),
+        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 2, "Enchanted Golden Apple"),
+        new ItemStackReward(Items.MACE, 1, 1, "Mace"),
+        new ItemStackReward(Items.DRAGON_EGG, 1, 1, "Dragon Egg"),
+        new ItemStackReward(Items.TRIDENT, 1, 1, "Trident"),
+        new ItemStackReward(Items.BEACON, 1, 1, "Beacon")
     );
 
     private List<Cell> snake = new ArrayList<>();
@@ -412,15 +456,16 @@ public final class SnakeGame {
     }
 
     private ItemStackReward rollReward() {
+        List<ItemStackReward> table = superOddsActive() ? SUPER_REWARD_TABLE : REWARD_TABLE;
         int roll = random.nextInt(100);
         int cumulative = 0;
-        for (ItemStackReward reward : REWARD_TABLE) {
+        for (ItemStackReward reward : table) {
             cumulative += reward.chance();
             if (roll < cumulative) {
                 return reward;
             }
         }
-        return REWARD_TABLE.getLast();
+        return table.getLast();
     }
 
     public List<ItemStackReward> drainPendingRewards() {
@@ -430,7 +475,11 @@ public final class SnakeGame {
     }
 
     public static List<ItemStackReward> rewardTable() {
-        return REWARD_TABLE;
+        return INSTANCE.superOddsActive() ? SUPER_REWARD_TABLE : REWARD_TABLE;
+    }
+
+    public boolean superOddsActive() {
+        return score >= 300;
     }
 
     public int totalRelics() {
