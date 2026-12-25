@@ -92,7 +92,11 @@ public final class RewardOddsScreen extends Screen {
         }
 
         graphics.fill(left, panelY + 74, panelX + panelWidth - 16, panelY + 75, 0x8838E8D0);
-        graphics.drawString(font, "MILESTONE REWARDS", panelX + 18, panelY + 79, CYAN, false);
+        String rewardHeading = SnakeGame.get().superOddsActive()
+            ? "SUPER ODDS // PREMIUM REWARDS"
+            : "MILESTONE REWARDS";
+        graphics.drawString(font, fitText(rewardHeading, panelWidth - 36),
+            panelX + 18, panelY + 79, SnakeGame.get().superOddsActive() ? LIME : CYAN, false);
 
         int amountRight = panelX + panelWidth - 112;
         int chanceRight = panelX + panelWidth - 20;
