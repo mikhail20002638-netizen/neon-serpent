@@ -249,12 +249,28 @@ public final class SnakeScreen extends Screen {
 
         ItemStack skinHead = switch (game.selectedSkin()) {
             case CLASSIC -> HEAD_BLOCK;
-            case MAGMA -> Blocks.MAGMA_BLOCK.asItem().getDefaultInstance();
+            case COPPER -> Blocks.CUT_COPPER.asItem().getDefaultInstance();
+            case PRISMARINE -> Blocks.PRISMARINE_BRICKS.asItem().getDefaultInstance();
+            case CRIMSON -> Blocks.CRIMSON_NYLIUM.asItem().getDefaultInstance();
+            case FROST -> Blocks.BLUE_ICE.asItem().getDefaultInstance();
+            case QUARTZ -> Blocks.QUARTZ_PILLAR.asItem().getDefaultInstance();
+            case REDSTONE -> Blocks.REDSTONE_LAMP.asItem().getDefaultInstance();
+            case AMETHYST -> Blocks.AMETHYST_BLOCK.asItem().getDefaultInstance();
+            case EMERALD -> Blocks.EMERALD_BLOCK.asItem().getDefaultInstance();
+            case SCULK -> Blocks.SCULK_CATALYST.asItem().getDefaultInstance();
             case ENDER -> Blocks.CRYING_OBSIDIAN.asItem().getDefaultInstance();
         };
         ItemStack skinBody = switch (game.selectedSkin()) {
             case CLASSIC -> BODY_BLOCK;
-            case MAGMA -> Blocks.NETHER_BRICKS.asItem().getDefaultInstance();
+            case COPPER -> Blocks.COPPER_BLOCK.asItem().getDefaultInstance();
+            case PRISMARINE -> Blocks.DARK_PRISMARINE.asItem().getDefaultInstance();
+            case CRIMSON -> Blocks.CRIMSON_PLANKS.asItem().getDefaultInstance();
+            case FROST -> Blocks.PACKED_ICE.asItem().getDefaultInstance();
+            case QUARTZ -> Blocks.SMOOTH_QUARTZ.asItem().getDefaultInstance();
+            case REDSTONE -> Blocks.REDSTONE_BLOCK.asItem().getDefaultInstance();
+            case AMETHYST -> Blocks.PURPLE_TERRACOTTA.asItem().getDefaultInstance();
+            case EMERALD -> Blocks.GREEN_TERRACOTTA.asItem().getDefaultInstance();
+            case SCULK -> Blocks.SCULK.asItem().getDefaultInstance();
             case ENDER -> Blocks.PURPUR_BLOCK.asItem().getDefaultInstance();
         };
 
