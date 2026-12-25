@@ -355,6 +355,7 @@ public final class SnakeGame {
             }
         }
 
+        food = null;
         hazardBlock = null;
         specialFoodRemainingMillis = 0L;
         if (freeCells.isEmpty()) {
@@ -406,7 +407,7 @@ public final class SnakeGame {
             int y = cell.y() + offset[1];
             if (x >= 0 && x < GRID_WIDTH && y >= 0 && y < GRID_HEIGHT) {
                 Cell candidate = new Cell(x, y);
-                if (!occupied.contains(candidate) && !candidate.equals(food)) {
+                if (!occupied.contains(candidate)) {
                     adjacent.add(candidate);
                 }
             }
