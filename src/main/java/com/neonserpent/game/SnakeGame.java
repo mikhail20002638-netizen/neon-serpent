@@ -592,13 +592,13 @@ public final class SnakeGame {
 
     // Boss attacks threaten the head, not every segment of a long tail.
     // This lets the player steer the head clear while the rest of the snake follows.
-    private boolean snakeHeadTouches(List<Cell> dangerCells) {
-        return !snake.isEmpty() && dangerCells.contains(snake.getFirst());
-    }
-
     private void checkBossHazardCollision() {
-        if (bossWaveRemainingMillis > 0L && !bossDangerCells.isEmpty()
-            && snakeHeadTouches(bossDangerCells)) endGame(GameOverReason.BOSS_HAZARD);
+        // Boss attacks are head-only. Never test the body or tail against danger cells.
+        if (mode != Mode.RUNNING || bossWaveRemainingMillis <= 0L || bossDangerCells.isEmpty()) return;
+        Cell head = snake.isEmpty() ? null : snake.get(0);
+        if (head != null && bossDangerCells.stream().anyMatch(cell -> cell.x() == head.x() && cell.y() == head.y())) {
+            endGame(GameOverReason.BOSS_HAZARD);
+        }
     }
 
     private void completeBossWave() {
