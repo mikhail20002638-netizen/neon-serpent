@@ -20,6 +20,7 @@ public final class SnakeGame {
     public static final int GRID_WIDTH = 28;
     public static final int GRID_HEIGHT = 18;
     private static final long CLIENT_TICK_MILLIS = 50L;
+    private static final long COMBO_WINDOW_MILLIS = 4_000L;
     private static final long REWARD_NOTIFICATION_NANOS = 3_500_000_000L;
     private static final SnakeGame INSTANCE = new SnakeGame();
 
@@ -63,6 +64,8 @@ public final class SnakeGame {
     private int totalRelics;
     private long rewardNotificationUntil;
     private long accumulatorMillis;
+    private long comboWindowMillis;
+    private boolean comboActive;
 
     private SnakeGame() {
         resetRound();
@@ -98,6 +101,13 @@ public final class SnakeGame {
     public void clientTick() {
         if (mode != Mode.RUNNING) {
             return;
+        }
+
+        if (comboWindowMillis > 0L) {
+            comboWindowMillis = Math.max(0L, comboWindowMillis - CLIENT_TICK_MILLIS);
+            if (comboWindowMillis == 0L) {
+                comboActive = false;
+            }
         }
 
         accumulatorMillis += CLIENT_TICK_MILLIS;
@@ -146,6 +156,8 @@ public final class SnakeGame {
         rewardsEarnedThisRun = 0;
         rewardNotificationUntil = 0L;
         accumulatorMillis = 0L;
+        comboWindowMillis = 0L;
+        comboActive = false;
         direction = Direction.RIGHT;
         queuedDirection = Direction.RIGHT;
 
@@ -177,6 +189,8 @@ public final class SnakeGame {
             || nextHead.y() < 0 || nextHead.y() >= GRID_HEIGHT) {
             previousSnake = new ArrayList<>(snake);
             accumulatorMillis = 0L;
+            comboWindowMillis = 0L;
+            comboActive = false;
             mode = Mode.GAME_OVER;
             recordCurrentScore();
             return;
@@ -219,8 +233,13 @@ public final class SnakeGame {
         snake = moved;
 
         if (eating) {
-            score += collectedType.points();
+            // The first food starts the four-second window. Every following
+            // food inside that window earns double points and extends the chain.
+            comboActive = comboWindowMillis > 0L;
+            int multiplier = comboActive ? 2 : 1;
+            score += collectedType.points() * multiplier;
             foodCollected++;
+            comboWindowMillis = COMBO_WINDOW_MILLIS;
             awardMilestoneRewards();
             spawnFood();
         }
@@ -365,6 +384,14 @@ public final class SnakeGame {
 
     public int score() {
         return score;
+    }
+
+    public boolean comboActive() {
+        return comboActive;
+    }
+
+    public int comboMultiplier() {
+        return comboActive ? 2 : 1;
     }
 
     public int bestScore() {
