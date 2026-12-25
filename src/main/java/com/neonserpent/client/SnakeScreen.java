@@ -36,6 +36,7 @@ public final class SnakeScreen extends Screen {
     private static final ItemStack APPLE_ITEM = Items.APPLE.getDefaultInstance();
     private static final ItemStack GOLDEN_APPLE_ITEM = Items.GOLDEN_APPLE.getDefaultInstance();
     private static final ItemStack ENERGY_CRYSTAL_ITEM = Items.END_CRYSTAL.getDefaultInstance();
+    private static final ItemStack HAZARD_BLOCK_ITEM = Blocks.MAGMA_BLOCK.asItem().getDefaultInstance();
     private static final ItemStack RELIC_ITEM = Items.NETHER_STAR.getDefaultInstance();
 
     private final SnakeGame game = SnakeGame.get();
@@ -154,6 +155,18 @@ public final class SnakeScreen extends Screen {
             drawBlock(graphics, collectible, fx, fy, l.cellSize(), pulse);
         }
 
+        Cell hazard = game.hazardBlock();
+        if (hazard != null) {
+            int hx = l.boardX() + hazard.x() * l.cellSize();
+            int hy = l.boardY() + hazard.y() * l.cellSize();
+            float warningPulse = 0.82f + (float) Math.sin(System.nanoTime() / 95_000_000.0) * 0.12f;
+            int warningInset = Math.max(1, Math.round((1.0f - warningPulse) * l.cellSize()));
+            graphics.fill(hx - warningInset, hy - warningInset,
+                hx + l.cellSize() + warningInset, hy + l.cellSize() + warningInset,
+                0xAAFF4A24);
+            drawBlock(graphics, HAZARD_BLOCK_ITEM, hx, hy, l.cellSize(), warningPulse);
+        }
+
         drawSnake(graphics, l, partialTick);
 
         // Tiny corner markers keep the playfield framed without distracting from play.
@@ -223,7 +236,9 @@ public final class SnakeScreen extends Screen {
         int centerY = l.boardY() + l.boardHeight() / 2;
         if (game.mode() == Mode.GAME_OVER) {
             graphics.drawCenteredString(font, "GAME OVER", centerX, centerY - 24, 0xFFFF627A);
-            graphics.drawCenteredString(font, "YOU HIT THE WALL", centerX, centerY - 7, WHITE);
+            String reason = game.gameOverReason() == SnakeGame.GameOverReason.HAZARD
+                ? "YOU HIT THE DANGER BLOCK" : "YOU HIT THE WALL";
+            graphics.drawCenteredString(font, reason, centerX, centerY - 7, WHITE);
             graphics.drawCenteredString(font, "FINAL SCORE: " + game.score(), centerX, centerY + 9, LIME);
             if (l.boardWidth() >= 300) {
                 graphics.drawCenteredString(font, "PRESS NEW GAME TO TRY AGAIN",
