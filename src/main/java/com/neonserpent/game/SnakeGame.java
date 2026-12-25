@@ -23,6 +23,10 @@ public final class SnakeGame {
     private static final long COMBO_WINDOW_MILLIS = 4_000L;
     private static final long SPECIAL_FOOD_LIFETIME_MILLIS = 10_000L;
     private static final long REWARD_NOTIFICATION_NANOS = 3_500_000_000L;
+    private static final int BOSS_WAVE_SCORE_INTERVAL = 500;
+    private static final long BOSS_WARNING_MILLIS = 3_000L;
+    private static final long BOSS_WAVE_DURATION_MILLIS = 15_000L;
+    private static final long BOSS_PROJECTILE_STEP_MILLIS = 90L;
     private static final SnakeGame INSTANCE = new SnakeGame();
 
     private final Random random = new Random();
@@ -99,12 +103,29 @@ public final class SnakeGame {
         new ItemStackReward(Items.BEACON, 1, 1, "Beacon")
     );
 
+    // A guaranteed rare-roll pool reserved for surviving a Boss Wave.
+    private static final List<ItemStackReward> BOSS_REWARD_TABLE = List.of(
+        new ItemStackReward(Items.NETHERITE_INGOT, 1, 30, "Netherite Ingot"),
+        new ItemStackReward(Items.NETHERITE_BLOCK, 1, 10, "Netherite Block"),
+        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 20, "Totem of Undying"),
+        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 20, "Enchanted Golden Apple"),
+        new ItemStackReward(Items.NETHER_STAR, 1, 15, "Nether Star"),
+        new ItemStackReward(Items.ELYTRA, 1, 5, "Elytra")
+    );
+
     private List<Cell> snake = new ArrayList<>();
     private List<Cell> previousSnake = new ArrayList<>();
     private Cell food;
     private Cell hazardBlock;
     private FoodType foodType = FoodType.APPLE;
     private long specialFoodRemainingMillis;
+    private int nextBossWaveScore = BOSS_WAVE_SCORE_INTERVAL;
+    private long bossWarningRemainingMillis;
+    private long bossWaveRemainingMillis;
+    private long bossProjectileMoveAccumulatorMillis;
+    private long bossProjectileSpawnRemainingMillis;
+    private boolean queuedBossWave;
+    private final List<BossProjectile> bossProjectiles = new ArrayList<>();
     private GameOverReason gameOverReason = GameOverReason.WALL;
     private Direction direction = Direction.RIGHT;
     private Direction queuedDirection = Direction.RIGHT;
@@ -181,6 +202,11 @@ public final class SnakeGame {
             }
         }
 
+        tickBossWave();
+        if (mode != Mode.RUNNING) {
+            return;
+        }
+
         accumulatorMillis += CLIENT_TICK_MILLIS;
         while (accumulatorMillis >= stepMillis() && mode == Mode.RUNNING) {
             accumulatorMillis -= stepMillis();
@@ -241,6 +267,13 @@ public final class SnakeGame {
         comboWindowMillis = 0L;
         comboActive = false;
         specialFoodRemainingMillis = 0L;
+        nextBossWaveScore = BOSS_WAVE_SCORE_INTERVAL;
+        bossWarningRemainingMillis = 0L;
+        bossWaveRemainingMillis = 0L;
+        bossProjectileMoveAccumulatorMillis = 0L;
+        bossProjectileSpawnRemainingMillis = 0L;
+        queuedBossWave = false;
+        bossProjectiles.clear();
         food = null;
         foodType = FoodType.APPLE;
         hazardBlock = null;
@@ -275,28 +308,12 @@ public final class SnakeGame {
         // Hitting the edge ends the run instead of wrapping to the opposite side.
         if (nextHead.x() < 0 || nextHead.x() >= GRID_WIDTH
             || nextHead.y() < 0 || nextHead.y() >= GRID_HEIGHT) {
-            previousSnake = new ArrayList<>(snake);
-            accumulatorMillis = 0L;
-            comboWindowMillis = 0L;
-            comboActive = false;
-            specialFoodRemainingMillis = 0L;
-            hazardBlock = null;
-            gameOverReason = GameOverReason.WALL;
-            mode = Mode.GAME_OVER;
-            recordCurrentScore();
+            endGame(GameOverReason.WALL);
             return;
         }
 
         if (nextHead.equals(hazardBlock)) {
-            previousSnake = new ArrayList<>(snake);
-            accumulatorMillis = 0L;
-            comboWindowMillis = 0L;
-            comboActive = false;
-            specialFoodRemainingMillis = 0L;
-            hazardBlock = null;
-            gameOverReason = GameOverReason.HAZARD;
-            mode = Mode.GAME_OVER;
-            recordCurrentScore();
+            endGame(GameOverReason.HAZARD);
             return;
         }
 
@@ -325,6 +342,7 @@ public final class SnakeGame {
             // Keep the new shape stable rather than interpolating through the
             // body section that was removed.
             previousSnake = new ArrayList<>(snake);
+            checkBossProjectileCollision();
             return;
         }
 
@@ -335,6 +353,10 @@ public final class SnakeGame {
             moved.add(snake.get(i));
         }
         snake = moved;
+        checkBossProjectileCollision();
+        if (mode != Mode.RUNNING) {
+            return;
+        }
 
         if (eating) {
             // The first food starts the four-second window. Every following
@@ -347,6 +369,7 @@ public final class SnakeGame {
             foodCollected++;
             comboWindowMillis = COMBO_WINDOW_MILLIS;
             awardMilestoneRewards();
+            checkBossWaveThresholds();
             spawnFood();
         }
     }
@@ -368,6 +391,194 @@ public final class SnakeGame {
         totalRelics += newlyEarned;
         rewardNotificationUntil = System.nanoTime() + REWARD_NOTIFICATION_NANOS;
         saveRelics();
+    }
+
+
+    private void checkBossWaveThresholds() {
+        while (score >= nextBossWaveScore) {
+            nextBossWaveScore += BOSS_WAVE_SCORE_INTERVAL;
+            if (bossWarningRemainingMillis > 0L || bossWaveRemainingMillis > 0L) {
+                queuedBossWave = true;
+            } else {
+                startBossWarning();
+            }
+        }
+    }
+
+    private void startBossWarning() {
+        bossWarningRemainingMillis = BOSS_WARNING_MILLIS;
+        bossWaveRemainingMillis = 0L;
+        bossProjectileMoveAccumulatorMillis = 0L;
+        bossProjectileSpawnRemainingMillis = 0L;
+        bossProjectiles.clear();
+    }
+
+    private void startBossWave() {
+        bossWarningRemainingMillis = 0L;
+        bossWaveRemainingMillis = BOSS_WAVE_DURATION_MILLIS;
+        bossProjectileMoveAccumulatorMillis = 0L;
+        bossProjectileSpawnRemainingMillis = 850L;
+        bossProjectiles.clear();
+        spawnBossProjectile();
+    }
+
+    private void tickBossWave() {
+        if (bossWarningRemainingMillis > 0L) {
+            bossWarningRemainingMillis = Math.max(0L,
+                bossWarningRemainingMillis - CLIENT_TICK_MILLIS);
+            if (bossWarningRemainingMillis == 0L) {
+                startBossWave();
+            }
+            return;
+        }
+
+        if (bossWaveRemainingMillis <= 0L) {
+            return;
+        }
+
+        bossWaveRemainingMillis = Math.max(0L,
+            bossWaveRemainingMillis - CLIENT_TICK_MILLIS);
+        if (bossWaveRemainingMillis == 0L) {
+            completeBossWave();
+            return;
+        }
+
+        bossProjectileSpawnRemainingMillis -= CLIENT_TICK_MILLIS;
+        if (bossProjectileSpawnRemainingMillis <= 0L) {
+            spawnBossProjectile();
+            bossProjectileSpawnRemainingMillis = 850L + random.nextInt(451);
+        }
+
+        bossProjectileMoveAccumulatorMillis += CLIENT_TICK_MILLIS;
+        while (bossProjectileMoveAccumulatorMillis >= BOSS_PROJECTILE_STEP_MILLIS
+            && bossWaveRemainingMillis > 0L) {
+            bossProjectileMoveAccumulatorMillis -= BOSS_PROJECTILE_STEP_MILLIS;
+            advanceBossProjectiles();
+            if (mode != Mode.RUNNING) {
+                return;
+            }
+        }
+    }
+
+    private void spawnBossProjectile() {
+        // Each projectile enters from a boundary and travels in a straight line
+        // across one lane of the grid.
+        for (int attempt = 0; attempt < GRID_WIDTH + GRID_HEIGHT; attempt++) {
+            boolean horizontal = random.nextBoolean();
+            Direction travel;
+            Cell spawn;
+            if (horizontal) {
+                boolean fromLeft = random.nextBoolean();
+                travel = fromLeft ? Direction.RIGHT : Direction.LEFT;
+                spawn = new Cell(fromLeft ? 0 : GRID_WIDTH - 1, random.nextInt(GRID_HEIGHT));
+            } else {
+                boolean fromTop = random.nextBoolean();
+                travel = fromTop ? Direction.DOWN : Direction.UP;
+                spawn = new Cell(random.nextInt(GRID_WIDTH), fromTop ? 0 : GRID_HEIGHT - 1);
+            }
+
+            boolean occupiedByProjectile = bossProjectiles.stream()
+                .anyMatch(projectile -> projectile.position().equals(spawn));
+            if (!snake.contains(spawn) && !occupiedByProjectile) {
+                bossProjectiles.add(new BossProjectile(spawn, travel));
+                return;
+            }
+        }
+    }
+
+    private void advanceBossProjectiles() {
+        List<BossProjectile> moved = new ArrayList<>(bossProjectiles.size());
+        boolean collision = false;
+        for (BossProjectile projectile : bossProjectiles) {
+            Cell current = projectile.position();
+            Direction direction = projectile.direction();
+            Cell next = new Cell(current.x() + direction.dx, current.y() + direction.dy);
+            if (next.x() < 0 || next.x() >= GRID_WIDTH
+                || next.y() < 0 || next.y() >= GRID_HEIGHT) {
+                continue;
+            }
+
+            moved.add(new BossProjectile(next, direction));
+            if (snake.contains(next)) {
+                collision = true;
+            }
+        }
+        bossProjectiles.clear();
+        bossProjectiles.addAll(moved);
+        if (collision) {
+            endGame(GameOverReason.BOSS_PROJECTILE);
+        }
+    }
+
+    private void checkBossProjectileCollision() {
+        if (bossWaveRemainingMillis <= 0L || bossProjectiles.isEmpty()) {
+            return;
+        }
+        for (BossProjectile projectile : bossProjectiles) {
+            if (snake.contains(projectile.position())) {
+                endGame(GameOverReason.BOSS_PROJECTILE);
+                return;
+            }
+        }
+    }
+
+    private void completeBossWave() {
+        bossWaveRemainingMillis = 0L;
+        bossWarningRemainingMillis = 0L;
+        bossProjectiles.clear();
+        bossProjectileMoveAccumulatorMillis = 0L;
+        bossProjectileSpawnRemainingMillis = 0L;
+
+        score += 150;
+        scorePopupPoints = 150;
+        scorePopupUntil = System.nanoTime() + 1_500_000_000L;
+        awardMilestoneRewards();
+
+        ItemStackReward bossReward = rollBossWaveReward();
+        pendingRewards.add(bossReward);
+        rewardPopupLabel = "BOSS WAVE: " + bossReward.label()
+            + (bossReward.amount() > 1 ? " x" + bossReward.amount() : "");
+        rewardPopupUntil = System.nanoTime() + 3_500_000_000L;
+
+        // A Boss Wave bonus can itself cross another 500-point boundary.
+        while (score >= nextBossWaveScore) {
+            nextBossWaveScore += BOSS_WAVE_SCORE_INTERVAL;
+            queuedBossWave = true;
+        }
+        if (queuedBossWave) {
+            queuedBossWave = false;
+            startBossWarning();
+        }
+    }
+
+    private ItemStackReward rollBossWaveReward() {
+        int roll = random.nextInt(100);
+        int cumulative = 0;
+        for (ItemStackReward reward : BOSS_REWARD_TABLE) {
+            cumulative += reward.chance();
+            if (roll < cumulative) {
+                return reward;
+            }
+        }
+        return BOSS_REWARD_TABLE.getLast();
+    }
+
+    private void endGame(GameOverReason reason) {
+        previousSnake = new ArrayList<>(snake);
+        accumulatorMillis = 0L;
+        comboWindowMillis = 0L;
+        comboActive = false;
+        specialFoodRemainingMillis = 0L;
+        hazardBlock = null;
+        bossWarningRemainingMillis = 0L;
+        bossWaveRemainingMillis = 0L;
+        bossProjectileMoveAccumulatorMillis = 0L;
+        bossProjectileSpawnRemainingMillis = 0L;
+        queuedBossWave = false;
+        bossProjectiles.clear();
+        gameOverReason = reason;
+        mode = Mode.GAME_OVER;
+        recordCurrentScore();
     }
 
     private void spawnFood() {
@@ -547,6 +758,27 @@ public final class SnakeGame {
 
     public int score() {
         return score;
+    }
+
+
+    public boolean bossWarningActive() {
+        return bossWarningRemainingMillis > 0L;
+    }
+
+    public int bossWarningSecondsRemaining() {
+        return (int) ((bossWarningRemainingMillis + 999L) / 1_000L);
+    }
+
+    public boolean bossWaveActive() {
+        return bossWaveRemainingMillis > 0L;
+    }
+
+    public int bossWaveSecondsRemaining() {
+        return (int) ((bossWaveRemainingMillis + 999L) / 1_000L);
+    }
+
+    public List<Cell> bossProjectiles() {
+        return bossProjectiles.stream().map(BossProjectile::position).toList();
     }
 
     public boolean comboActive() {
@@ -801,7 +1033,11 @@ public final class SnakeGame {
 
     public enum GameOverReason {
         WALL,
-        HAZARD
+        HAZARD,
+        BOSS_PROJECTILE
+    }
+
+    public record BossProjectile(Cell position, Direction direction) {
     }
 
     public enum Direction {
