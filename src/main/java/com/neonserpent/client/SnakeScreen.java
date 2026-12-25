@@ -1,6 +1,7 @@
 package com.neonserpent.client;
 
 import com.neonserpent.game.SnakeGame;
+import com.neonserpent.client.LeaderboardScreen;
 import com.neonserpent.game.SnakeGame.Cell;
 import com.neonserpent.game.SnakeGame.Direction;
 import com.neonserpent.game.SnakeGame.Mode;
@@ -44,6 +45,7 @@ public final class SnakeScreen extends Screen {
     private HitBox newGameButton = HitBox.EMPTY;
     private HitBox oddsButton = HitBox.EMPTY;
     private HitBox skinsButton = HitBox.EMPTY;
+    private HitBox topButton = HitBox.EMPTY;
 
     public SnakeScreen() {
         super(Component.literal("Neon Serpent"));
@@ -391,6 +393,7 @@ public final class SnakeScreen extends Screen {
         boolean newHover = newGameButton.contains(mouseX, mouseY);
         boolean oddsHover = oddsButton.contains(mouseX, mouseY);
         boolean skinsHover = skinsButton.contains(mouseX, mouseY);
+        boolean topHover = topButton.contains(mouseX, mouseY);
         String startLabel = switch (game.mode()) {
             case READY -> "START";
             case RUNNING -> "RUNNING";
@@ -404,6 +407,7 @@ public final class SnakeScreen extends Screen {
         drawButton(graphics, newGameButton, "NEW GAME", newHover, PURPLE, false);
         drawButton(graphics, oddsButton, "ODDS", oddsHover, LIME, false);
         drawButton(graphics, skinsButton, "SKINS", skinsHover, 0xFFDE91FF, false);
+        drawButton(graphics, topButton, "TOP", topHover, CYAN, false);
     }
 
     private void drawButton(GuiGraphics graphics, HitBox box, String label,
@@ -449,23 +453,27 @@ public final class SnakeScreen extends Screen {
         int boardY = boardAreaY + (boardAreaHeight - boardHeight) / 2;
         int controlWidth = Math.max(1, panelWidth - 44);
         int gap = 5;
-        int usable = Math.max(4, controlWidth - gap * 3);
-        int startWidth = usable * 25 / 100;
-        int newWidth = usable * 26 / 100;
-        int oddsWidth = usable * 23 / 100;
-        int skinsWidth = Math.max(1, usable - startWidth - newWidth - oddsWidth);
+        int usable = Math.max(5, controlWidth - gap * 4);
+        int each = usable / 5;
+        int startWidth = each;
+        int newWidth = each;
+        int oddsWidth = each;
+        int skinsWidth = each;
+        int topWidth = usable - startWidth - newWidth - oddsWidth - skinsWidth;
         int startX = panelX + 22;
         int freshX = startX + startWidth + gap;
         int oddsX = freshX + newWidth + gap;
         int skinsX = oddsX + oddsWidth + gap;
+        int topX = skinsX + skinsWidth + gap;
         int buttonY = panelY + panelHeight - 43;
         HitBox start = new HitBox(startX, buttonY, startWidth, 28);
         HitBox fresh = new HitBox(freshX, buttonY, newWidth, 28);
         HitBox odds = new HitBox(oddsX, buttonY, oddsWidth, 28);
         HitBox skins = new HitBox(skinsX, buttonY, skinsWidth, 28);
+        HitBox top = new HitBox(topX, buttonY, topWidth, 28);
         return new Layout(panelX, panelY, panelWidth, panelHeight,
             boardAreaY, boardAreaHeight, boardX, boardY, boardWidth, boardHeight,
-            cell, start, fresh, odds, skins);
+            cell, start, fresh, odds, skins, top);
     }
 
     @Override
@@ -487,6 +495,10 @@ public final class SnakeScreen extends Screen {
             if (layout.skinsButton().contains(click.x(), click.y())) {
                 game.acknowledgeSkinUnlocks();
                 Minecraft.getInstance().setScreen(new SnakeSkinsScreen(this));
+                return true;
+            }
+            if (layout.topButton().contains(click.x(), click.y())) {
+                Minecraft.getInstance().setScreen(new LeaderboardScreen(this));
                 return true;
             }
         }
@@ -556,7 +568,8 @@ public final class SnakeScreen extends Screen {
         HitBox startButton,
         HitBox newGameButton,
         HitBox oddsButton,
-        HitBox skinsButton
+        HitBox skinsButton,
+        HitBox topButton
     ) {
     }
 }
