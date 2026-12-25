@@ -39,20 +39,6 @@ public final class LeaderboardPayloads {
         }
     }
 
-    /** Server confirmation telling the client to open the arcade cabinet screen. */
-    public record OpenArcade(int marker) implements CustomPacketPayload {
-        public static final Type<OpenArcade> TYPE = new Type<>(
-            Identifier.fromNamespaceAndPath(NeonSerpent.MOD_ID, "open_arcade")
-        );
-        public static final StreamCodec<RegistryFriendlyByteBuf, OpenArcade> CODEC =
-            StreamCodec.composite(ByteBufCodecs.VAR_INT, OpenArcade::marker, OpenArcade::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
     public record TopResponse(String serializedEntries) implements CustomPacketPayload {
         public static final Type<TopResponse> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(NeonSerpent.MOD_ID, "top_response")
