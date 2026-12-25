@@ -479,6 +479,7 @@ public final class SnakeScreen extends Screen {
                 return true;
             }
             if (layout.skinsButton().contains(click.x(), click.y())) {
+                game.acknowledgeSkinUnlocks();
                 Minecraft.getInstance().setScreen(new SnakeSkinsScreen(this));
                 return true;
             }
