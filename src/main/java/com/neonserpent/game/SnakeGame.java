@@ -590,14 +590,15 @@ public final class SnakeGame {
         bossMechanicTimerMillis = bossMirrorControlsActive ? 2_200L : 1_000L;
     }
 
-    private boolean snakeTouches(List<Cell> dangerCells) {
-        for (Cell segment : snake) if (dangerCells.contains(segment)) return true;
-        return false;
+    // Boss attacks threaten the head, not every segment of a long tail.
+    // This lets the player steer the head clear while the rest of the snake follows.
+    private boolean snakeHeadTouches(List<Cell> dangerCells) {
+        return !snake.isEmpty() && dangerCells.contains(snake.getFirst());
     }
 
     private void checkBossHazardCollision() {
         if (bossWaveRemainingMillis > 0L && !bossDangerCells.isEmpty()
-            && snakeTouches(bossDangerCells)) endGame(GameOverReason.BOSS_HAZARD);
+            && snakeHeadTouches(bossDangerCells)) endGame(GameOverReason.BOSS_HAZARD);
     }
 
     private void completeBossWave() {
