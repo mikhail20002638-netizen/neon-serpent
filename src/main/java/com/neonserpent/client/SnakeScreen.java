@@ -74,6 +74,9 @@ public final class SnakeScreen extends Screen {
         int x = l.panelX() + 22;
         int y = l.panelY() + 16;
         graphics.drawString(font, "NEON SERPENT", x, y, CYAN, false);
+        if (game.superOddsActive()) {
+            drawComboBadge(graphics, "SUPER ODDS", x + font.width("NEON SERPENT") + 12, y);
+        }
         if (l.panelWidth() >= 460) {
             graphics.drawString(font, "APPLE +10   GOLDEN +20   ENDER CRYSTAL +40", x, y + 18, MUTED, false);
         }
