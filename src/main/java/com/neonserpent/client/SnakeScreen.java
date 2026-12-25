@@ -43,6 +43,7 @@ public final class SnakeScreen extends Screen {
     private HitBox startButton = HitBox.EMPTY;
     private HitBox newGameButton = HitBox.EMPTY;
     private HitBox oddsButton = HitBox.EMPTY;
+    private HitBox skinsButton = HitBox.EMPTY;
 
     public SnakeScreen() {
         super(Component.literal("Neon Serpent"));
@@ -57,6 +58,7 @@ public final class SnakeScreen extends Screen {
         startButton = layout.startButton();
         newGameButton = layout.newGameButton();
         oddsButton = layout.oddsButton();
+        skinsButton = layout.skinsButton();
 
         // Panel frame and dark glass surface.
         graphics.fill(layout.panelX() - 2, layout.panelY() - 2,
@@ -212,25 +214,50 @@ public final class SnakeScreen extends Screen {
         if (game.rewardPopupActive()) {
             String reward = "REWARD DROP: " + game.rewardPopupLabel();
             int boxWidth = Math.min(l.boardWidth() - 12, font.width(reward) + 28);
+            int bannerMaxWidth = Math.max(50, l.panelWidth() - 40);
+            String bannerText = fitText(reward, bannerMaxWidth - 18);
+            boxWidth = Math.min(bannerMaxWidth, font.width(bannerText) + 18);
             if (boxWidth > 40) {
-                int x = centerX - boxWidth / 2;
-                int y = l.boardY(); // Lift reward banner toward the unused space above the field.
+                int x = l.panelX() + (l.panelWidth() - boxWidth) / 2;
+                // Keep the reward ticker in the reserved strip above the playfield.
+                int y = l.panelY() + 55;
                 int pulse = (int) (Math.sin(now / 120_000_000.0) * 20 + 20);
-                int glow = 0xAA;
-                graphics.fill(x - 3, y - 5, x + boxWidth + 3, y + 22, 0xCC11182A);
-                graphics.fill(x - 3, y - 5, x + boxWidth + 3, y - 2,
-                    (glow << 24) | (80 << 16) | (220 << 8) | Math.min(255, 170 + pulse));
-                graphics.fill(x, y + 20, x + boxWidth, y + 22, PURPLE);
-                graphics.drawCenteredString(font, reward, centerX, y + 4, WHITE);
-                graphics.drawCenteredString(font, "MILESTONE REWARD!", centerX, y + 14, LIME);
+                graphics.fill(x - 2, y - 1, x + boxWidth + 2, y + 16, 0xCC11182A);
+                graphics.fill(x - 2, y - 1, x + boxWidth + 2, y + 1,
+                    0xAA50DCAA | Math.min(0x00000000, pulse));
+                graphics.fill(x, y + 14, x + boxWidth, y + 16, PURPLE);
+                graphics.drawCenteredString(font, bannerText, x + boxWidth / 2, y + 4,
+                    (pulse > 20) ? LIME : WHITE);
             }
         }
+    }
+
+    private String fitText(String value, int maxWidth) {
+        if (font.width(value) <= maxWidth) {
+            return value;
+        }
+        String shortened = value;
+        while (!shortened.isEmpty() && font.width(shortened + "...") > maxWidth) {
+            shortened = shortened.substring(0, shortened.length() - 1);
+        }
+        return shortened.isEmpty() ? value : shortened + "...";
     }
 
     private void drawSnake(GuiGraphics graphics, Layout l, float partialTick) {
         List<Cell> current = game.snake();
         List<Cell> previous = game.previousSnake();
         float progress = game.interpolation(partialTick);
+
+        ItemStack skinHead = switch (game.selectedSkin()) {
+            case CLASSIC -> HEAD_BLOCK;
+            case MAGMA -> Blocks.MAGMA_BLOCK.asItem().getDefaultInstance();
+            case ENDER -> Blocks.CRYING_OBSIDIAN.asItem().getDefaultInstance();
+        };
+        ItemStack skinBody = switch (game.selectedSkin()) {
+            case CLASSIC -> BODY_BLOCK;
+            case MAGMA -> Blocks.NETHER_BRICKS.asItem().getDefaultInstance();
+            case ENDER -> Blocks.PURPUR_BLOCK.asItem().getDefaultInstance();
+        };
 
         for (int i = current.size() - 1; i >= 0; i--) {
             Cell target = current.get(i);
@@ -243,7 +270,7 @@ public final class SnakeScreen extends Screen {
             int halo = head ? 0x7738E8D0 : 0x332DCEB9;
             graphics.fill(px + 1, py + 1, px + l.cellSize() - 1,
                 py + l.cellSize() - 1, halo);
-            drawBlock(graphics, head ? HEAD_BLOCK : BODY_BLOCK, px, py, l.cellSize(), head ? 1.0f : 0.94f);
+            drawBlock(graphics, head ? skinHead : skinBody, px, py, l.cellSize(), head ? 1.0f : 0.94f);
         }
     }
 
@@ -317,6 +344,7 @@ public final class SnakeScreen extends Screen {
         boolean startHover = startButton.contains(mouseX, mouseY);
         boolean newHover = newGameButton.contains(mouseX, mouseY);
         boolean oddsHover = oddsButton.contains(mouseX, mouseY);
+        boolean skinsHover = skinsButton.contains(mouseX, mouseY);
         String startLabel = switch (game.mode()) {
             case READY -> "START";
             case RUNNING -> "RUNNING";
@@ -329,6 +357,7 @@ public final class SnakeScreen extends Screen {
             startHover && canStart, canStart ? CYAN : MUTED, game.isRunning());
         drawButton(graphics, newGameButton, "NEW GAME", newHover, PURPLE, false);
         drawButton(graphics, oddsButton, "ODDS", oddsHover, LIME, false);
+        drawButton(graphics, skinsButton, "SKINS", skinsHover, 0xFFDE91FF, false);
     }
 
     private void drawButton(GuiGraphics graphics, HitBox box, String label,
@@ -355,9 +384,9 @@ public final class SnakeScreen extends Screen {
         int panelY = (height - panelHeight) / 2;
 
         int boardAreaX = panelX + 20;
-        int boardAreaY = panelY + 68;
+        int boardAreaY = panelY + 76;
         int boardAreaWidth = Math.max(28, panelWidth - 40);
-        int boardAreaHeight = Math.max(18, panelHeight - 142);
+        int boardAreaHeight = Math.max(18, panelHeight - 150);
         int cell = Math.max(1, Math.min(18, Math.min(
             boardAreaWidth / SnakeGame.GRID_WIDTH,
             boardAreaHeight / SnakeGame.GRID_HEIGHT
@@ -367,21 +396,24 @@ public final class SnakeScreen extends Screen {
         int boardX = boardAreaX + (boardAreaWidth - boardWidth) / 2;
         int boardY = boardAreaY + (boardAreaHeight - boardHeight) / 2;
         int controlWidth = Math.max(1, panelWidth - 44);
-        int gap = 6;
-        int usable = Math.max(1, controlWidth - gap * 2);
-        int startWidth = Math.min(136, usable * 40 / 100);
-        int newWidth = Math.min(112, usable * 31 / 100);
-        int oddsWidth = Math.max(1, usable - startWidth - newWidth);
+        int gap = 5;
+        int usable = Math.max(4, controlWidth - gap * 3);
+        int startWidth = usable * 25 / 100;
+        int newWidth = usable * 26 / 100;
+        int oddsWidth = usable * 23 / 100;
+        int skinsWidth = Math.max(1, usable - startWidth - newWidth - oddsWidth);
         int startX = panelX + 22;
         int freshX = startX + startWidth + gap;
         int oddsX = freshX + newWidth + gap;
+        int skinsX = oddsX + oddsWidth + gap;
         int buttonY = panelY + panelHeight - 43;
         HitBox start = new HitBox(startX, buttonY, startWidth, 28);
         HitBox fresh = new HitBox(freshX, buttonY, newWidth, 28);
         HitBox odds = new HitBox(oddsX, buttonY, oddsWidth, 28);
+        HitBox skins = new HitBox(skinsX, buttonY, skinsWidth, 28);
         return new Layout(panelX, panelY, panelWidth, panelHeight,
             boardAreaY, boardAreaHeight, boardX, boardY, boardWidth, boardHeight,
-            cell, start, fresh, odds);
+            cell, start, fresh, odds, skins);
     }
 
     @Override
@@ -398,6 +430,10 @@ public final class SnakeScreen extends Screen {
             }
             if (layout.oddsButton().contains(click.x(), click.y())) {
                 Minecraft.getInstance().setScreen(new RewardOddsScreen(this));
+                return true;
+            }
+            if (layout.skinsButton().contains(click.x(), click.y())) {
+                Minecraft.getInstance().setScreen(new SnakeSkinsScreen(this));
                 return true;
             }
         }
@@ -466,7 +502,8 @@ public final class SnakeScreen extends Screen {
         int cellSize,
         HitBox startButton,
         HitBox newGameButton,
-        HitBox oddsButton
+        HitBox oddsButton,
+        HitBox skinsButton
     ) {
     }
 }
