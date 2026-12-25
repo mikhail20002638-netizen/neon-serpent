@@ -685,7 +685,15 @@ public final class SnakeGame {
 
     public enum SnakeSkin {
         CLASSIC("CLASSIC NEON", 0),
-        MAGMA("HELLFIRE MAGMA", 300),
+        COPPER("COPPER CIRCUIT", 50),
+        PRISMARINE("TIDAL PRISM", 100),
+        CRIMSON("CRIMSON GROVE", 150),
+        FROST("GLACIER FLOW", 200),
+        QUARTZ("QUARTZ NOVA", 250),
+        REDSTONE("REDSTONE PULSE", 300),
+        AMETHYST("AMETHYST DREAM", 350),
+        EMERALD("EMERALD SENTINEL", 400),
+        SCULK("SCULK PHANTOM", 450),
         ENDER("ENDER VOID", 500);
 
         private final String displayName;
