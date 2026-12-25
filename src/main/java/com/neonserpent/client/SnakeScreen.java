@@ -425,16 +425,21 @@ public final class SnakeScreen extends Screen {
         int availableWidth = Math.max(1, width - 24);
         int availableHeight = Math.max(1, height - 24);
         // Give the arcade most of the available screen so the playfield is not squeezed.
-        int panelWidth = Math.min(availableWidth, Math.max(360, width * 9 / 10));
-        int panelHeight = Math.min(availableHeight, Math.max(250, height * 9 / 10));
+        int panelWidth = Math.min(availableWidth, Math.max(360, width * 96 / 100));
+        int panelHeight = Math.min(availableHeight, Math.max(250, height * 96 / 100));
         int panelX = (width - panelWidth) / 2;
         int panelY = (height - panelHeight) / 2;
 
         int boardAreaX = panelX + 20;
         int boardAreaY = panelY + 76;
         int boardAreaWidth = Math.max(28, panelWidth - 40);
-        int boardAreaHeight = Math.max(18, panelHeight - 176);
-        int cell = Math.max(1, Math.min(24, Math.min(
+
+        // Only reserve the lower notification strip when a new-skin message is visible.
+        // On compact GUI scales, a fixed 176px reserve can otherwise crush the board.
+        boolean skinNoticeVisible = !game.newlyUnlockedSkins().isEmpty();
+        int boardBottom = panelY + panelHeight - (skinNoticeVisible ? 94 : 64);
+        int boardAreaHeight = Math.max(18, boardBottom - boardAreaY);
+        int cell = Math.max(1, Math.min(40, Math.min(
             boardAreaWidth / SnakeGame.GRID_WIDTH,
             boardAreaHeight / SnakeGame.GRID_HEIGHT
         )));
