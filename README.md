@@ -59,6 +59,10 @@ The GitHub Actions workflow builds the mod on every push and pull request. Downl
 
 The top-five records are saved to `.minecraft/config/neon-serpent-scores.txt`.
 
+### Local player progress
+
+Scores, relic totals, selected skin, and skin-unlock notifications are stored in the local Minecraft instance's `config` directory (`neon-serpent-*.txt`). These files are created while the game runs and are **not included in the distributable mod JAR**. Sharing only the mod JAR with another player starts with that player's own local progress. Do not copy your `.minecraft/config/neon-serpent-*.txt` files when sharing the modpack if you want the other player to start fresh.
+
 ## License
 
 MIT. Minecraft assets are not included in this project; the mod references vanilla item/block assets supplied by the player's Minecraft installation.
