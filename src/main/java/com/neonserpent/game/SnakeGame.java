@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.time.LocalDate;
 
 /** Owns the Snake simulation, collectibles, milestone rewards and local records. */
 public final class SnakeGame {
@@ -29,6 +30,8 @@ public final class SnakeGame {
     private static final long BOSS_WARNING_MILLIS = 3_000L;
     private static final long BOSS_WAVE_DURATION_MILLIS = 15_000L;
     private static final long SHIELD_INVULNERABILITY_MILLIS = 1_500L;
+    private static final long POWER_UP_FIELD_LIFETIME_MILLIS = 9_000L;
+    private static final DailyChallenge DAILY_CHALLENGE = DailyChallenge.forToday();
     private static final SnakeGame INSTANCE = new SnakeGame();
 
     private final Random random = new Random();
@@ -126,6 +129,14 @@ public final class SnakeGame {
     private boolean shieldActive;
     private int energyCrystalsTowardShield;
     private long shieldInvulnerabilityRemainingMillis;
+    private Cell powerUpCell;
+    private PowerUpType powerUpType;
+    private long powerUpFieldRemainingMillis;
+    private long slowMoRemainingMillis;
+    private long magnetRemainingMillis;
+    private long magnetStepRemainingMillis;
+    private long portalsRemainingMillis;
+    private boolean labyrinthWallsActive;
     private int nextBossWaveScore = BOSS_WAVE_SCORE_INTERVAL;
     private long bossWarningRemainingMillis;
     private long bossWaveRemainingMillis;
@@ -205,6 +216,29 @@ public final class SnakeGame {
                 shieldInvulnerabilityRemainingMillis - CLIENT_TICK_MILLIS);
         }
 
+        if (slowMoRemainingMillis > 0L) {
+            slowMoRemainingMillis = Math.max(0L, slowMoRemainingMillis - CLIENT_TICK_MILLIS);
+        }
+        if (magnetRemainingMillis > 0L) {
+            magnetRemainingMillis = Math.max(0L, magnetRemainingMillis - CLIENT_TICK_MILLIS);
+            magnetStepRemainingMillis -= CLIENT_TICK_MILLIS;
+            if (magnetRemainingMillis > 0L && magnetStepRemainingMillis <= 0L) {
+                moveFoodOneCellTowardHead();
+                magnetStepRemainingMillis = 200L;
+            }
+        }
+        if (portalsRemainingMillis > 0L) {
+            portalsRemainingMillis = Math.max(0L, portalsRemainingMillis - CLIENT_TICK_MILLIS);
+        }
+        if (powerUpFieldRemainingMillis > 0L) {
+            powerUpFieldRemainingMillis = Math.max(0L,
+                powerUpFieldRemainingMillis - CLIENT_TICK_MILLIS);
+            if (powerUpFieldRemainingMillis == 0L) {
+                powerUpCell = null;
+                powerUpType = null;
+            }
+        }
+
         if (comboWindowMillis > 0L) {
             comboWindowMillis = Math.max(0L, comboWindowMillis - CLIENT_TICK_MILLIS);
             if (comboWindowMillis == 0L) {
@@ -273,8 +307,9 @@ public final class SnakeGame {
 
     public void queueDirection(Direction next) {
         if (next == null) return;
-        if (bossWaveRemainingMillis > 0L && activeBossType == BossType.MIRROR
-            && bossMirrorControlsActive) {
+        if ((DAILY_CHALLENGE == DailyChallenge.MIRROR_CONTROLS
+            || bossWaveRemainingMillis > 0L && activeBossType == BossType.MIRROR
+                && bossMirrorControlsActive)) {
             next = switch (next) {
                 case LEFT -> Direction.RIGHT;
                 case RIGHT -> Direction.LEFT;
@@ -303,8 +338,16 @@ public final class SnakeGame {
         shieldActive = false;
         energyCrystalsTowardShield = 0;
         shieldInvulnerabilityRemainingMillis = 0L;
+        powerUpCell = null;
+        powerUpType = null;
+        powerUpFieldRemainingMillis = 0L;
+        slowMoRemainingMillis = 0L;
+        magnetRemainingMillis = 0L;
+        magnetStepRemainingMillis = 0L;
+        portalsRemainingMillis = 0L;
+        labyrinthWallsActive = false;
         pendingSounds.clear();
-        nextBossWaveScore = BOSS_WAVE_SCORE_INTERVAL;
+        nextBossWaveScore = bossWaveScoreInterval();
         bossWarningRemainingMillis = 0L;
         bossWaveRemainingMillis = 0L;
         queuedBossMilestones.clear();
@@ -354,8 +397,15 @@ public final class SnakeGame {
         // Hitting the edge ends the run instead of wrapping to the opposite side.
         if (nextHead.x() < 0 || nextHead.x() >= GRID_WIDTH
             || nextHead.y() < 0 || nextHead.y() >= GRID_HEIGHT) {
-            endGame(GameOverReason.WALL);
-            return;
+            if (portalsRemainingMillis > 0L) {
+                nextHead = new Cell(
+                    Math.floorMod(nextHead.x(), GRID_WIDTH),
+                    Math.floorMod(nextHead.y(), GRID_HEIGHT)
+                );
+            } else {
+                endGame(GameOverReason.WALL);
+                return;
+            }
         }
 
         if (nextHead.equals(hazardBlock) && !absorbHazard()) {
@@ -365,6 +415,8 @@ public final class SnakeGame {
 
         boolean eating = nextHead.equals(food);
         FoodType collectedType = eating ? foodType : null;
+        boolean collectingPowerUp = nextHead.equals(powerUpCell);
+        PowerUpType collectedPowerUp = collectingPowerUp ? powerUpType : null;
         int oldSegmentsToKeep = eating ? snake.size() : snake.size() - 1;
 
         // A self-hit costs body blocks, never points. The tail is cut back far
@@ -390,6 +442,9 @@ public final class SnakeGame {
             previousSnake = new ArrayList<>(snake);
             pendingSounds.add(SoundCue.TAIL_CUT);
             checkBossHazardCollision();
+            if (mode == Mode.RUNNING && collectingPowerUp) {
+                collectPowerUp(collectedPowerUp);
+            }
             if (mode == Mode.RUNNING && eating) {
                 collectFood(collectedType);
             }
@@ -408,7 +463,10 @@ public final class SnakeGame {
             return;
         }
 
-        if (eating) {
+        if (collectingPowerUp) {
+            collectPowerUp(collectedPowerUp);
+        }
+        if (mode == Mode.RUNNING && eating) {
             collectFood(collectedType);
         }
     }
@@ -418,7 +476,7 @@ public final class SnakeGame {
         // food inside that window earns double points and extends the chain.
         comboActive = comboWindowMillis > 0L;
         int multiplier = comboActive ? 2 : 1;
-        scorePopupPoints = collectedType.points() * multiplier;
+        scorePopupPoints = applyDailyChallengeBonus(collectedType.points() * multiplier);
         scorePopupUntil = System.nanoTime() + 1_000_000_000L;
         score += scorePopupPoints;
         foodCollected++;
@@ -469,7 +527,7 @@ public final class SnakeGame {
     private void checkBossWaveThresholds() {
         while (score >= nextBossWaveScore) {
             int milestone = nextBossWaveScore;
-            nextBossWaveScore += BOSS_WAVE_SCORE_INTERVAL;
+            nextBossWaveScore += bossWaveScoreInterval();
             if (bossWarningRemainingMillis > 0L || bossWaveRemainingMillis > 0L
                 || !queuedBossMilestones.isEmpty()) queuedBossMilestones.add(milestone);
             else startBossWarning(milestone);
@@ -478,7 +536,7 @@ public final class SnakeGame {
 
     private void startBossWarning(int milestone) {
         activeBossMilestone = milestone;
-        activeBossType = BossType.forMilestone(milestone);
+        activeBossType = BossType.forMilestone(milestone, bossWaveScoreInterval());
         pendingSounds.add(SoundCue.BOSS_WARNING);
         bossWarningRemainingMillis = BOSS_WARNING_MILLIS;
         bossWaveRemainingMillis = 0L;
@@ -509,6 +567,7 @@ public final class SnakeGame {
                 bossMirrorControlsActive = true;
                 bossMechanicTimerMillis = 2_500L;
             }
+            case LABYRINTH -> startLabyrinthPattern();
         }
     }
 
@@ -523,6 +582,7 @@ public final class SnakeGame {
             case SWEEPER -> tickSweeperPattern();
             case MINEFIELD -> tickMinePattern();
             case MIRROR -> tickMirrorPattern();
+            case LABYRINTH -> tickLabyrinthPattern();
         }
         if (mode != Mode.RUNNING) return;
         bossWaveRemainingMillis = Math.max(0L, bossWaveRemainingMillis - CLIENT_TICK_MILLIS);
@@ -639,6 +699,56 @@ public final class SnakeGame {
         bossMechanicTimerMillis = bossMirrorControlsActive ? 2_200L : 1_000L;
     }
 
+    // Boss 4: temporary stone walls appear after a visible warning, then vanish.
+    private void startLabyrinthPattern() {
+        labyrinthWallsActive = false;
+        spawnLabyrinthWarning();
+        bossMechanicTimerMillis = 900L;
+    }
+
+    private void tickLabyrinthPattern() {
+        bossMechanicTimerMillis -= CLIENT_TICK_MILLIS;
+        if (bossMechanicTimerMillis > 0L) return;
+
+        if (!labyrinthWallsActive) {
+            bossDangerCells.clear();
+            bossDangerCells.addAll(bossWarningCells);
+            bossWarningCells.clear();
+            labyrinthWallsActive = true;
+            bossMechanicTimerMillis = 1_200L;
+            checkBossHazardCollision();
+        } else {
+            bossDangerCells.clear();
+            labyrinthWallsActive = false;
+            spawnLabyrinthWarning();
+            bossMechanicTimerMillis = 850L;
+        }
+    }
+
+    private void spawnLabyrinthWarning() {
+        bossWarningCells.clear();
+        Set<Cell> occupied = new HashSet<>(snake);
+        if (food != null) occupied.add(food);
+        if (hazardBlock != null) occupied.add(hazardBlock);
+        // Two short, offset stone walls leave multiple escape gaps.
+        int row = 2 + random.nextInt(GRID_HEIGHT - 4);
+        int gap = 2 + random.nextInt(5);
+        for (int x = 2; x < 11; x++) {
+            if (x != gap) {
+                Cell cell = new Cell(x, row);
+                if (!occupied.contains(cell)) bossWarningCells.add(cell);
+            }
+        }
+        int column = 10 + random.nextInt(GRID_WIDTH - 13);
+        int verticalGap = 2 + random.nextInt(5);
+        for (int y = 2; y < 10; y++) {
+            if (y != verticalGap) {
+                Cell cell = new Cell(column, y);
+                if (!occupied.contains(cell)) bossWarningCells.add(cell);
+            }
+        }
+    }
+
     // Boss attacks threaten the head, not every segment of a long tail.
     // This lets the player steer the head clear while the rest of the snake follows.
     private void checkBossHazardCollision() {
@@ -659,13 +769,14 @@ public final class SnakeGame {
         bossSweepDangerActive = false;
         bossMirrorControlsActive = false;
         bossMineDangerActive = false;
+        labyrinthWallsActive = false;
         bossWarningCells.clear();
         bossDangerCells.clear();
         bossMineCenters.clear();
         pendingSounds.add(SoundCue.BOSS_COMPLETE);
         grantShield();
-        score += 150;
-        scorePopupPoints = 150;
+        scorePopupPoints = applyDailyChallengeBonus(150);
+        score += scorePopupPoints;
         scorePopupUntil = System.nanoTime() + 1_500_000_000L;
         awardMilestoneRewards();
         if (dailyRewardsAvailable) {
@@ -707,9 +818,12 @@ public final class SnakeGame {
         bossSweepDangerActive = false;
         bossMirrorControlsActive = false;
         bossMineDangerActive = false;
+        labyrinthWallsActive = false;
         bossWarningCells.clear();
         bossDangerCells.clear();
         bossMineCenters.clear();
+        powerUpCell = null;
+        powerUpType = null;
         gameOverReason = reason;
         mode = Mode.GAME_OVER;
         pendingSounds.add(SoundCue.GAME_OVER);
@@ -741,11 +855,13 @@ public final class SnakeGame {
         int roll = random.nextInt(100);
         int cumulativeChance = 0;
         FoodType selectedType = FoodType.APPLE;
-        for (FoodType candidate : FoodType.values()) {
-            cumulativeChance += candidate.spawnChance();
-            if (roll < cumulativeChance) {
-                selectedType = candidate;
-                break;
+        if (DAILY_CHALLENGE != DailyChallenge.ONLY_APPLES) {
+            for (FoodType candidate : FoodType.values()) {
+                cumulativeChance += candidate.spawnChance();
+                if (roll < cumulativeChance) {
+                    selectedType = candidate;
+                    break;
+                }
             }
         }
 
@@ -769,6 +885,80 @@ public final class SnakeGame {
             List<Cell> adjacentCells = getFreeAdjacentCells(food, occupied);
             hazardBlock = adjacentCells.get(random.nextInt(adjacentCells.size()));
             specialFoodRemainingMillis = SPECIAL_FOOD_LIFETIME_MILLIS;
+        }
+        spawnPowerUp();
+    }
+
+    private void spawnPowerUp() {
+        if (powerUpCell != null || random.nextInt(100) >= 10) {
+            return;
+        }
+        Set<Cell> occupied = new HashSet<>(snake);
+        if (food != null) occupied.add(food);
+        if (hazardBlock != null) occupied.add(hazardBlock);
+        List<Cell> free = new ArrayList<>();
+        for (int y = 0; y < GRID_HEIGHT; y++) {
+            for (int x = 0; x < GRID_WIDTH; x++) {
+                Cell cell = new Cell(x, y);
+                if (!occupied.contains(cell)) free.add(cell);
+            }
+        }
+        if (free.isEmpty()) return;
+        powerUpCell = free.get(random.nextInt(free.size()));
+        powerUpType = PowerUpType.values()[random.nextInt(PowerUpType.values().length)];
+        powerUpFieldRemainingMillis = POWER_UP_FIELD_LIFETIME_MILLIS;
+    }
+
+    private void collectPowerUp(PowerUpType type) {
+        powerUpCell = null;
+        powerUpType = null;
+        powerUpFieldRemainingMillis = 0L;
+        if (type == null) return;
+        pendingSounds.add(SoundCue.POWERUP);
+        switch (type) {
+            case SLOW_MO -> slowMoRemainingMillis = 5_000L;
+            case MAGNET -> {
+                magnetRemainingMillis = 6_000L;
+                magnetStepRemainingMillis = 0L;
+            }
+            case SHEARS -> {
+                int newLength = Math.max(3, snake.size() - 3);
+                if (newLength < snake.size()) {
+                    snake = new ArrayList<>(snake.subList(0, newLength));
+                    previousSnake = new ArrayList<>(snake);
+                }
+            }
+            case PORTALS -> portalsRemainingMillis = 8_000L;
+        }
+    }
+
+    private void moveFoodOneCellTowardHead() {
+        if (food == null || snake.isEmpty()) return;
+        Cell head = snake.getFirst();
+        List<Cell> candidates = new ArrayList<>(2);
+        if (head.x() != food.x()) {
+            candidates.add(new Cell(food.x() + Integer.signum(head.x() - food.x()), food.y()));
+        }
+        if (head.y() != food.y()) {
+            candidates.add(new Cell(food.x(), food.y() + Integer.signum(head.y() - food.y())));
+        }
+        candidates.sort((a, b) ->
+            (Math.abs(head.x() - a.x()) + Math.abs(head.y() - a.y()))
+                - (Math.abs(head.x() - b.x()) + Math.abs(head.y() - b.y())));
+        for (Cell target : candidates) {
+            if (target.x() < 0 || target.x() >= GRID_WIDTH || target.y() < 0 || target.y() >= GRID_HEIGHT) continue;
+            if (snake.contains(target) || target.equals(hazardBlock)) continue;
+            if (foodType == FoodType.ENERGY_CRYSTAL && hazardBlock != null) {
+                Cell movedHazard = getFreeAdjacentCells(target, new HashSet<>(snake)).stream()
+                    .filter(cell -> !cell.equals(target))
+                    .min(Comparator.comparingInt(cell ->
+                        Math.abs(cell.x() - hazardBlock.x()) + Math.abs(cell.y() - hazardBlock.y())))
+                    .orElse(null);
+                if (movedHazard == null) continue;
+                hazardBlock = movedHazard;
+            }
+            food = target;
+            return;
         }
     }
 
@@ -816,8 +1006,23 @@ public final class SnakeGame {
         return true;
     }
 
+    private int bossWaveScoreInterval() {
+        return DAILY_CHALLENGE == DailyChallenge.BOSS_EVERY_100 ? 100 : BOSS_WAVE_SCORE_INTERVAL;
+    }
+
+    private int applyDailyChallengeBonus(int basePoints) {
+        return basePoints + basePoints / 2;
+    }
+
     private long stepMillis() {
-        return Math.max(70L, 165L - (foodCollected / 5L) * 8L);
+        long interval = Math.max(70L, 165L - (foodCollected / 5L) * 8L);
+        if (DAILY_CHALLENGE == DailyChallenge.TURBO_SPEED) {
+            interval = Math.max(55L, interval * 4L / 5L);
+        }
+        if (slowMoRemainingMillis > 0L) {
+            interval = interval * 3L / 2L;
+        }
+        return interval;
     }
 
     private void recordCurrentScore() {
@@ -909,6 +1114,30 @@ public final class SnakeGame {
 
     public Cell hazardBlock() {
         return hazardBlock;
+    }
+
+    public Cell powerUpCell() {
+        return powerUpCell;
+    }
+
+    public PowerUpType powerUpType() {
+        return powerUpType;
+    }
+
+    public List<ActivePowerUp> activePowerUps() {
+        List<ActivePowerUp> active = new ArrayList<>(3);
+        if (slowMoRemainingMillis > 0L) active.add(new ActivePowerUp(PowerUpType.SLOW_MO, secondsRemaining(slowMoRemainingMillis)));
+        if (magnetRemainingMillis > 0L) active.add(new ActivePowerUp(PowerUpType.MAGNET, secondsRemaining(magnetRemainingMillis)));
+        if (portalsRemainingMillis > 0L) active.add(new ActivePowerUp(PowerUpType.PORTALS, secondsRemaining(portalsRemainingMillis)));
+        return List.copyOf(active);
+    }
+
+    private int secondsRemaining(long millis) {
+        return (int) ((millis + 999L) / 1_000L);
+    }
+
+    public DailyChallenge dailyChallenge() {
+        return DAILY_CHALLENGE;
     }
 
     public boolean shieldActive() {
@@ -1224,6 +1453,7 @@ public final class SnakeGame {
 
     public enum SoundCue {
         START,
+        POWERUP,
         EAT_APPLE,
         EAT_GOLDEN,
         EAT_CRYSTAL,
@@ -1285,16 +1515,51 @@ public final class SnakeGame {
         BOSS_HAZARD
     }
 
+    public enum PowerUpType {
+        SLOW_MO("SLOW", "5s"),
+        MAGNET("MAGNET", "6s"),
+        SHEARS("SHEARS", "NOW"),
+        PORTALS("PORTALS", "8s");
+
+        private final String label;
+        private final String duration;
+        PowerUpType(String label, String duration) {
+            this.label = label;
+            this.duration = duration;
+        }
+        public String label() { return label; }
+        public String duration() { return duration; }
+    }
+
+    public record ActivePowerUp(PowerUpType type, int remainingSeconds) {
+    }
+
+    public enum DailyChallenge {
+        TURBO_SPEED("TURBO SPEED"),
+        ONLY_APPLES("ONLY APPLES"),
+        BOSS_EVERY_100("BOSS EVERY 100"),
+        MIRROR_CONTROLS("MIRRORED CONTROLS");
+
+        private final String label;
+        DailyChallenge(String label) { this.label = label; }
+        public String label() { return label; }
+        private static DailyChallenge forToday() {
+            long seed = LocalDate.now().toEpochDay() * 0x9E3779B97F4A7C15L;
+            return values()[new Random(seed).nextInt(values().length)];
+        }
+    }
+
     public enum BossType {
         SWEEPER("THE SWEEPER"),
         MINEFIELD("MINEFIELD"),
-        MIRROR("MIRROR MAZE");
+        MIRROR("MIRROR MAZE"),
+        LABYRINTH("LABYRINTH");
 
         private final String displayName;
         BossType(String displayName) { this.displayName = displayName; }
         public String displayName() { return displayName; }
-        public static BossType forMilestone(int milestone) {
-            int bossNumber = Math.max(1, milestone / BOSS_WAVE_SCORE_INTERVAL);
+        public static BossType forMilestone(int milestone, int interval) {
+            int bossNumber = Math.max(1, milestone / interval);
             return values()[(bossNumber - 1) % values().length];
         }
     }

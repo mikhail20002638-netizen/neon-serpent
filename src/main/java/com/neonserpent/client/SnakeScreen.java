@@ -37,6 +37,11 @@ public final class SnakeScreen extends Screen {
     private static final ItemStack APPLE_ITEM = Items.APPLE.getDefaultInstance();
     private static final ItemStack GOLDEN_APPLE_ITEM = Items.GOLDEN_APPLE.getDefaultInstance();
     private static final ItemStack ENERGY_CRYSTAL_ITEM = Items.END_CRYSTAL.getDefaultInstance();
+    private static final ItemStack SLOW_MO_ITEM = Items.CLOCK.getDefaultInstance();
+    private static final ItemStack MAGNET_ITEM = Items.COMPASS.getDefaultInstance();
+    private static final ItemStack SHEARS_ITEM = Items.SHEARS.getDefaultInstance();
+    private static final ItemStack PORTAL_ITEM = Items.ENDER_PEARL.getDefaultInstance();
+    private static final ItemStack LABYRINTH_STONE_ITEM = Blocks.STONE.asItem().getDefaultInstance();
     private static final ItemStack HAZARD_BLOCK_ITEM = Blocks.MAGMA_BLOCK.asItem().getDefaultInstance();
     private static final ItemStack BOSS_MINE_ITEM = Blocks.TNT.asItem().getDefaultInstance();
     private static final ItemStack BOSS_BLAST_ITEM = Blocks.MAGMA_BLOCK.asItem().getDefaultInstance();
@@ -95,12 +100,22 @@ public final class SnakeScreen extends Screen {
         }
         if (game.shieldActive()) {
             drawComboBadge(graphics, "SHIELD", badgeX, y);
+            badgeX += font.width("SHIELD") + 18;
         }
         if (l.panelWidth() >= 460) {
             graphics.drawString(font, "APPLE +10   GOLDEN +20   ENDER CRYSTAL +40", x, y + 18, MUTED, false);
         }
         if (l.panelWidth() >= 360) {
             graphics.drawString(font, "MOVE: WASD / ARROWS   SPACE: START/PAUSE   P: PAUSE   R: RESTART", x, y + 28, PURPLE, false);
+        }
+        String dailyLabel = "DAILY: " + game.dailyChallenge().label() + "  (+50% SCORE)";
+        graphics.drawString(font, fitText(dailyLabel, l.panelWidth() - 44), x, y + 40, 0xFFFFC46B, false);
+        int timerX = x + font.width(dailyLabel) + 10;
+        for (SnakeGame.ActivePowerUp active : game.activePowerUps()) {
+            String label = active.type().label() + " " + active.remainingSeconds() + "s";
+            if (timerX + font.width(label) + 12 > l.panelX() + l.panelWidth() - 125) break;
+            drawComboBadge(graphics, label, timerX, y + 40);
+            timerX += font.width(label) + 20;
         }
 
         int right = l.panelX() + l.panelWidth() - 22;
@@ -247,6 +262,26 @@ public final class SnakeScreen extends Screen {
             drawBlock(graphics, HAZARD_BLOCK_ITEM, hx, hy, l.cellSize(), warningPulse);
         }
 
+        Cell powerUpCell = game.powerUpCell();
+        if (powerUpCell != null && game.powerUpType() != null) {
+            int px = l.boardX() + powerUpCell.x() * l.cellSize();
+            int py = l.boardY() + powerUpCell.y() * l.cellSize();
+            ItemStack powerIcon = switch (game.powerUpType()) {
+                case SLOW_MO -> SLOW_MO_ITEM;
+                case MAGNET -> MAGNET_ITEM;
+                case SHEARS -> SHEARS_ITEM;
+                case PORTALS -> PORTAL_ITEM;
+            };
+            int glow = switch (game.powerUpType()) {
+                case SLOW_MO -> 0x886E9BFF;
+                case MAGNET -> 0x887DDBFF;
+                case SHEARS -> 0x88FF9E58;
+                case PORTALS -> 0x887E54FF;
+            };
+            graphics.fill(px - 2, py - 2, px + l.cellSize() + 2, py + l.cellSize() + 2, glow);
+            drawBlock(graphics, powerIcon, px, py, l.cellSize(), 1.0f);
+        }
+
         drawSnake(graphics, l, partialTick);
         drawBossMechanics(graphics, l);
         drawGameplayEffects(graphics, l);
@@ -353,6 +388,16 @@ public final class SnakeScreen extends Screen {
                     drawBlock(graphics, BOSS_BLAST_ITEM, x, y, l.cellSize(), 0.96f);
                 }
             }
+            case LABYRINTH -> {
+                drawBossLaneCells(graphics, l, game.bossWarningCells(),
+                    0x99E3C5A3, 0xFFFFD18B);
+                for (Cell wall : game.bossDangerCells()) {
+                    int x = l.boardX() + wall.x() * l.cellSize();
+                    int y = l.boardY() + wall.y() * l.cellSize();
+                    graphics.fill(x, y, x + l.cellSize(), y + l.cellSize(), 0xAA7D858B);
+                    drawBlock(graphics, LABYRINTH_STONE_ITEM, x, y, l.cellSize(), 1.0f);
+                }
+            }
             case MIRROR -> {
                 if (game.bossMirrorControlsActive()) {
                     // Purple scanlines make the control inversion obvious without
@@ -401,11 +446,13 @@ public final class SnakeScreen extends Screen {
                 case MIRROR -> game.bossMirrorControlsActive()
                     ? "MIRROR MAZE // LEFT <-> RIGHT REVERSED // " + game.bossWaveSecondsRemaining() + "s"
                     : "MIRROR MAZE // CONTROLS NORMAL // " + game.bossWaveSecondsRemaining() + "s";
+                case LABYRINTH -> "LABYRINTH // DODGE STONE WALLS // " + game.bossWaveSecondsRemaining() + "s";
             };
         }
 
         int accent = warning ? 0xFFFF5A58
-            : game.bossType() == SnakeGame.BossType.MIRROR ? 0xFFB18AFF : 0xFFFF9B45;
+            : game.bossType() == SnakeGame.BossType.MIRROR ? 0xFFB18AFF
+                : game.bossType() == SnakeGame.BossType.LABYRINTH ? 0xFFD6DCE5 : 0xFFFF9B45;
         int available = Math.max(80, l.boardWidth());
         String visible = fitText(label, available - 18);
         int boxWidth = Math.min(available, font.width(visible) + 18);
