@@ -16,6 +16,10 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.Registry;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -40,6 +44,7 @@ public final class NeonSerpent implements ModInitializer {
     private static final Map<UUID, Long> REWARD_COOLDOWNS = new HashMap<>();
     private static DailyRewardLimitStore DAILY_REWARD_LIMITS;
     private static LocalDate REWARD_DAY = LocalDate.now(ZoneOffset.UTC);
+    private static final Map<GlobalPos, Integer> ARCADE_PULSES = new HashMap<>();
 
     public static final ResourceKey<Block> NEON_ARCADE_BLOCK_KEY = ResourceKey.create(
         Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "neon_arcade")
@@ -106,6 +111,21 @@ public final class NeonSerpent implements ModInitializer {
         );
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var pulseIterator = ARCADE_PULSES.entrySet().iterator();
+            while (pulseIterator.hasNext()) {
+                var pulse = pulseIterator.next();
+                int ticks = pulse.getValue() - 1;
+                if (ticks <= 0) {
+                    ServerLevel level = server.getLevel(pulse.getKey().dimension());
+                    if (level != null) {
+                        BlockPos pos = pulse.getKey().pos();
+                        if (level.getBlockState(pos).hasProperty(NeonArcadeBlock.PLAYING)) {
+                            level.setBlock(pos, level.getBlockState(pos).setValue(NeonArcadeBlock.PLAYING, false), Block.UPDATE_ALL);
+                        }
+                    }
+                    pulseIterator.remove();
+                } else pulse.setValue(ticks);
+            }
             LocalDate currentDay = LocalDate.now(ZoneOffset.UTC);
             if (!currentDay.equals(REWARD_DAY)) {
                 REWARD_DAY = currentDay;
@@ -148,9 +168,11 @@ public final class NeonSerpent implements ModInitializer {
                 || world.getBlockState(hitResult.getBlockPos()).getBlock() != NEON_ARCADE_BLOCK) {
                 return InteractionResult.PASS;
             }
-            return world.isClientSide()
-                ? InteractionResult.PASS
-                : InteractionResult.SUCCESS;
+            if (world.isClientSide()) return InteractionResult.PASS;
+            BlockPos pos = hitResult.getBlockPos();
+            world.setBlock(pos, world.getBlockState(pos).setValue(NeonArcadeBlock.PLAYING, true), Block.UPDATE_ALL);
+            ARCADE_PULSES.put(GlobalPos.of(world.dimension(), pos), 20);
+            return InteractionResult.SUCCESS;
         });
 
     }
