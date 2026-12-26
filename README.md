@@ -15,6 +15,55 @@ A cyberpunk Snake arcade mod for **Minecraft 1.21.11 + Fabric**.
 - Combo scoring, milestone rewards, unlockable skins and local personal bests.
 - Press **Esc** to pause and close the game screen.
 
+## Survival-friendly rewards
+
+Milestone item rewards are limited to **3 successful claims per player per real UTC day**.
+The server stores this allowance in `config/neon-serpent-daily-rewards.txt`, so it survives restarts.
+After the third item reward, runs continue normally: players still earn score and unlock skins,
+but no more reward items are rolled until the next UTC day. The cap applies on a dedicated
+server only when this mod is installed on both the server and the client.
+
+### Standard pool (before 300 points)
+
+| Reward | Stack | Chance |
+| --- | ---: | ---: |
+| Iron ingots | 4–8 | 14% |
+| Gold ingots | 3–6 | 16% |
+| Emeralds | 2–4 | 14% |
+| Redstone dust | 8–16 | 18% |
+| Bottles o' Enchanting | 4–8 | 16% |
+| Golden carrots | 4–8 | 14% |
+| Ender pearls | 1–2 | 6% |
+| Firework rockets | 8 | 2% |
+| **Total** | | **100%** |
+
+### Super pool (300+ points)
+
+| Reward | Stack | Chance |
+| --- | ---: | ---: |
+| Diamonds | 1–3 | 22% |
+| Netherite scrap | 1–2 | 12% |
+| Ancient debris | 1 | 8% |
+| Golden apples | 1–2 | 14% |
+| Emeralds | 6–10 | 15% |
+| Shulker box | 1 | 4% |
+| Ender chest | 1 | 4% |
+| Netherite Upgrade Template | 1 | 16% |
+| Totem of Undying | 1 | 5% |
+| **Total** | | **100%** |
+
+### Boss wave bonus pool
+
+| Reward | Stack | Chance |
+| --- | ---: | ---: |
+| Diamonds | 4–6 | 57% |
+| Netherite ingot | 1 | 25% |
+| Totem of Undying | 1 | 7% |
+| Enchanted golden apple | 1 | 5% |
+| Elytra | 1 | 3% |
+| Nether Star | 1 | 3% |
+| **Total** | | **100%** |
+
 ## Crafting the Neon Arcade Cabinet
 
 Use a crafting table and arrange:

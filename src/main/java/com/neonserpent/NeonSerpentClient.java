@@ -10,11 +10,13 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import com.neonserpent.game.SnakeGame;
 import com.neonserpent.game.SnakeGame.SoundCue;
 import com.neonserpent.net.ClaimRewardPayload;
+import com.neonserpent.net.RewardLimitPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvents;
@@ -24,6 +26,21 @@ public final class NeonSerpentClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         SnakeGame.get().loadRecords();
+
+        ClientPlayNetworking.registerGlobalReceiver(RewardLimitPayload.TYPE, (payload, context) ->
+            context.client().execute(() -> {
+                boolean newlyLimited = SnakeGame.get()
+                    .updateDailyRewardRemaining(payload.remainingRewards());
+                if (newlyLimited && context.client().player != null) {
+                    context.client().player.displayClientMessage(Component.literal(
+                        "§cNeon Serpent §7» §fДневной лимит: 3 награды за сутки исчерпан. Дальше доступны очки и новые скины."
+                    ), false);
+                }
+            })
+        );
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+            client.execute(() -> SnakeGame.get().resetDailyRewardStatus())
+        );
 
         // Open the game immediately on the client when the cabinet is used.
         // SUCCESS also sends the normal block-interaction packet to the server.

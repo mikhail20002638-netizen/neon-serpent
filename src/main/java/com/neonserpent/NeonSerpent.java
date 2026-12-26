@@ -3,6 +3,8 @@ package com.neonserpent;
 import com.neonserpent.world.NeonArcadeBlock;
 import com.neonserpent.game.SnakeGame;
 import com.neonserpent.net.ClaimRewardPayload;
+import com.neonserpent.net.DailyRewardLimitStore;
+import com.neonserpent.net.RewardLimitPayload;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -10,6 +12,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -31,6 +34,7 @@ public final class NeonSerpent implements ModInitializer {
     public static final String MOD_ID = "neon_serpent";
     private static final long REWARD_COOLDOWN_NANOS = 1_500_000_000L;
     private static final Map<UUID, Long> REWARD_COOLDOWNS = new HashMap<>();
+    private static DailyRewardLimitStore DAILY_REWARD_LIMITS;
 
     public static final ResourceKey<Block> NEON_ARCADE_BLOCK_KEY = ResourceKey.create(
         Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "neon_arcade")
@@ -55,12 +59,23 @@ public final class NeonSerpent implements ModInitializer {
             new Item.Properties().useBlockDescriptionPrefix().setId(NEON_ARCADE_ITEM_KEY))
     );
 
+    private static void sendRewardAllowance(ServerPlayer player) {
+        ServerPlayNetworking.send(player,
+            new RewardLimitPayload(DAILY_REWARD_LIMITS.remaining(player.getUUID())));
+    }
+
     @Override
     public void onInitialize() {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
             .register(entries -> entries.accept(NEON_ARCADE_ITEM));
 
+        DAILY_REWARD_LIMITS = new DailyRewardLimitStore();
         PayloadTypeRegistry.playC2S().register(ClaimRewardPayload.TYPE, ClaimRewardPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(RewardLimitPayload.TYPE, RewardLimitPayload.CODEC);
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+            sendRewardAllowance(handler.player)
+        );
+
         ServerPlayNetworking.registerGlobalReceiver(ClaimRewardPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
             long now = System.nanoTime();
@@ -74,12 +89,18 @@ public final class NeonSerpent implements ModInitializer {
                 return;
             }
 
+            if (!DAILY_REWARD_LIMITS.tryConsume(player.getUUID())) {
+                ServerPlayNetworking.send(player, new RewardLimitPayload(0));
+                return;
+            }
+
             REWARD_COOLDOWNS.put(player.getUUID(), now);
             ItemStack stack = new ItemStack(item, payload.amount());
             player.getInventory().add(stack);
             if (!stack.isEmpty()) {
                 player.drop(stack, false);
             }
+            sendRewardAllowance(player);
         });
         // The client opens the UI locally. The server only consumes the
         // matching interaction so normal block use does not run afterwards.

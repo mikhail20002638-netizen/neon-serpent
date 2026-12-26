@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -33,86 +35,76 @@ public final class SnakeGame {
     private final List<Integer> topScores = new ArrayList<>();
     private final List<ItemStackReward> pendingRewards = new ArrayList<>();
     private final List<SoundCue> pendingSounds = new ArrayList<>();
-    // Standard rewards before the player reaches 300 points.
+    private boolean dailyRewardsAvailable = true;
+    // Standard rewards before the player reaches 300 points. Each range is split
+    // into weighted stack sizes so the displayed odds are exact.
     private static final List<ItemStackReward> REWARD_TABLE = List.of(
-        new ItemStackReward(Items.DIAMOND, 5, 10, "5 Diamonds"),
-        new ItemStackReward(Items.DIAMOND, 16, 5, "16 Diamonds"),
-        new ItemStackReward(Items.DIAMOND_BLOCK, 1, 5, "Diamond Block"),
-        new ItemStackReward(Items.DIAMOND_BLOCK, 3, 2, "3 Diamond Blocks"),
-        new ItemStackReward(Items.DIAMOND_SWORD, 1, 4, "Diamond Sword"),
-        new ItemStackReward(Items.DIAMOND_PICKAXE, 1, 4, "Diamond Pickaxe"),
-        new ItemStackReward(Items.DIAMOND_AXE, 1, 2, "Diamond Axe"),
-        new ItemStackReward(Items.DIAMOND_HELMET, 1, 2, "Diamond Helmet"),
-        new ItemStackReward(Items.DIAMOND_CHESTPLATE, 1, 2, "Diamond Chestplate"),
-        new ItemStackReward(Items.DIAMOND_LEGGINGS, 1, 2, "Diamond Leggings"),
-        new ItemStackReward(Items.DIAMOND_BOOTS, 1, 2, "Diamond Boots"),
-        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 8, "2 Netherite Scrap"),
-        new ItemStackReward(Items.ANCIENT_DEBRIS, 2, 6, "2 Ancient Debris"),
-        new ItemStackReward(Items.NETHERITE_INGOT, 1, 7, "Netherite Ingot"),
-        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 4, "Netherite Upgrade"),
-        new ItemStackReward(Items.NETHERITE_BLOCK, 1, 1, "Netherite Block"),
-        new ItemStackReward(Items.NETHERITE_SWORD, 1, 2, "Netherite Sword"),
-        new ItemStackReward(Items.NETHERITE_PICKAXE, 1, 2, "Netherite Pickaxe"),
-        new ItemStackReward(Items.NETHERITE_AXE, 1, 1, "Netherite Axe"),
-        new ItemStackReward(Items.NETHERITE_HELMET, 1, 1, "Netherite Helmet"),
-        new ItemStackReward(Items.NETHERITE_CHESTPLATE, 1, 1, "Netherite Chestplate"),
-        new ItemStackReward(Items.NETHERITE_LEGGINGS, 1, 1, "Netherite Leggings"),
-        new ItemStackReward(Items.NETHERITE_BOOTS, 1, 1, "Netherite Boots"),
-        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 5, "Totem of Undying"),
-        new ItemStackReward(Items.ELYTRA, 1, 1, "Elytra"),
-        new ItemStackReward(Items.BEACON, 1, 3, "Beacon"),
-        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 4, "Enchanted Golden Apple"),
-        new ItemStackReward(Items.ENDER_CHEST, 1, 3, "Ender Chest"),
-        new ItemStackReward(Items.SHULKER_BOX, 1, 3, "Shulker Box"),
-        new ItemStackReward(Items.GOLDEN_CARROT, 8, 1, "8 Golden Carrots"),
-        new ItemStackReward(Items.HEART_OF_THE_SEA, 1, 1, "Heart of the Sea"),
-        new ItemStackReward(Items.CONDUIT, 1, 1, "Conduit"),
-        new ItemStackReward(Items.DRAGON_EGG, 1, 1, "Dragon Egg"),
-        new ItemStackReward(Items.TRIDENT, 1, 1, "Trident"),
-        new ItemStackReward(Items.MACE, 1, 1, "Mace")
+        new ItemStackReward(Items.IRON_INGOT, 4, 4, "4 Iron Ingots"),
+        new ItemStackReward(Items.IRON_INGOT, 6, 6, "6 Iron Ingots"),
+        new ItemStackReward(Items.IRON_INGOT, 8, 4, "8 Iron Ingots"),
+        new ItemStackReward(Items.GOLD_INGOT, 3, 6, "3 Gold Ingots"),
+        new ItemStackReward(Items.GOLD_INGOT, 4, 6, "4 Gold Ingots"),
+        new ItemStackReward(Items.GOLD_INGOT, 6, 4, "6 Gold Ingots"),
+        new ItemStackReward(Items.EMERALD, 2, 5, "2 Emeralds"),
+        new ItemStackReward(Items.EMERALD, 3, 5, "3 Emeralds"),
+        new ItemStackReward(Items.EMERALD, 4, 4, "4 Emeralds"),
+        new ItemStackReward(Items.REDSTONE, 8, 5, "8 Redstone"),
+        new ItemStackReward(Items.REDSTONE, 12, 8, "12 Redstone"),
+        new ItemStackReward(Items.REDSTONE, 16, 5, "16 Redstone"),
+        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 4, 6, "4 Bottles o' Enchanting"),
+        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 6, 6, "6 Bottles o' Enchanting"),
+        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 8, 4, "8 Bottles o' Enchanting"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 4, 4, "4 Golden Carrots"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 6, 6, "6 Golden Carrots"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 8, 4, "8 Golden Carrots"),
+        new ItemStackReward(Items.ENDER_PEARL, 1, 4, "1 Ender Pearl"),
+        new ItemStackReward(Items.ENDER_PEARL, 2, 2, "2 Ender Pearls"),
+        new ItemStackReward(Items.FIREWORK_ROCKET, 8, 2, "8 Firework Rockets")
     );
 
-    // Premium-only pool unlocked at 300 points. Every entry is a valuable reward.
+    // Premium pool unlocked at 300 points; powerful items remain uncommon.
     private static final List<ItemStackReward> SUPER_REWARD_TABLE = List.of(
-        new ItemStackReward(Items.NETHERITE_SCRAP, 4, 9, "4 Netherite Scrap"),
-        new ItemStackReward(Items.ANCIENT_DEBRIS, 4, 7, "4 Ancient Debris"),
-        new ItemStackReward(Items.NETHERITE_INGOT, 2, 11, "2 Netherite Ingots"),
-        new ItemStackReward(Items.NETHERITE_BLOCK, 2, 5, "2 Netherite Blocks"),
-        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 7, "Netherite Upgrade"),
-        new ItemStackReward(Items.NETHERITE_SWORD, 1, 3, "Netherite Sword"),
-        new ItemStackReward(Items.NETHERITE_PICKAXE, 1, 4, "Netherite Pickaxe"),
-        new ItemStackReward(Items.NETHERITE_AXE, 1, 2, "Netherite Axe"),
-        new ItemStackReward(Items.NETHERITE_HELMET, 1, 2, "Netherite Helmet"),
-        new ItemStackReward(Items.NETHERITE_CHESTPLATE, 1, 2, "Netherite Chestplate"),
-        new ItemStackReward(Items.NETHERITE_LEGGINGS, 1, 2, "Netherite Leggings"),
-        new ItemStackReward(Items.NETHERITE_BOOTS, 1, 2, "Netherite Boots"),
-        new ItemStackReward(Items.DIAMOND, 32, 8, "32 Diamonds"),
-        new ItemStackReward(Items.DIAMOND_BLOCK, 3, 5, "3 Diamond Blocks"),
-        new ItemStackReward(Items.DIAMOND_SWORD, 1, 3, "Diamond Sword"),
-        new ItemStackReward(Items.DIAMOND_PICKAXE, 1, 3, "Diamond Pickaxe"),
-        new ItemStackReward(Items.DIAMOND_CHESTPLATE, 1, 2, "Diamond Chestplate"),
-        new ItemStackReward(Items.DIAMOND_AXE, 1, 2, "Diamond Axe"),
-        new ItemStackReward(Items.DIAMOND_HELMET, 1, 1, "Diamond Helmet"),
-        new ItemStackReward(Items.DIAMOND_LEGGINGS, 1, 1, "Diamond Leggings"),
-        new ItemStackReward(Items.DIAMOND_BOOTS, 1, 2, "Diamond Boots"),
-        new ItemStackReward(Items.ELYTRA, 1, 6, "Elytra"),
-        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 5, "Totem of Undying"),
-        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 2, "Enchanted Golden Apple"),
-        new ItemStackReward(Items.MACE, 1, 1, "Mace"),
-        new ItemStackReward(Items.DRAGON_EGG, 1, 1, "Dragon Egg"),
-        new ItemStackReward(Items.TRIDENT, 1, 1, "Trident"),
-        new ItemStackReward(Items.BEACON, 1, 1, "Beacon")
+        new ItemStackReward(Items.DIAMOND, 1, 10, "1 Diamond"),
+        new ItemStackReward(Items.DIAMOND, 2, 8, "2 Diamonds"),
+        new ItemStackReward(Items.DIAMOND, 3, 4, "3 Diamonds"),
+        new ItemStackReward(Items.NETHERITE_SCRAP, 1, 8, "1 Netherite Scrap"),
+        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 4, "2 Netherite Scrap"),
+        new ItemStackReward(Items.ANCIENT_DEBRIS, 1, 8, "1 Ancient Debris"),
+        new ItemStackReward(Items.GOLDEN_APPLE, 1, 10, "1 Golden Apple"),
+        new ItemStackReward(Items.GOLDEN_APPLE, 2, 4, "2 Golden Apples"),
+        new ItemStackReward(Items.EMERALD, 6, 7, "6 Emeralds"),
+        new ItemStackReward(Items.EMERALD, 8, 5, "8 Emeralds"),
+        new ItemStackReward(Items.EMERALD, 10, 3, "10 Emeralds"),
+        new ItemStackReward(Items.SHULKER_BOX, 1, 4, "Shulker Box"),
+        new ItemStackReward(Items.ENDER_CHEST, 1, 4, "Ender Chest"),
+        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 16, "Netherite Upgrade Template"),
+        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 5, "Totem of Undying")
     );
 
-    // A guaranteed rare-roll pool reserved for surviving a Boss Wave.
+    // Rare bonus roll for surviving a Boss Wave.
     private static final List<ItemStackReward> BOSS_REWARD_TABLE = List.of(
-        new ItemStackReward(Items.NETHERITE_INGOT, 1, 30, "Netherite Ingot"),
-        new ItemStackReward(Items.NETHERITE_BLOCK, 1, 10, "Netherite Block"),
-        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 20, "Totem of Undying"),
-        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 20, "Enchanted Golden Apple"),
-        new ItemStackReward(Items.NETHER_STAR, 1, 15, "Nether Star"),
-        new ItemStackReward(Items.ELYTRA, 1, 5, "Elytra")
+        new ItemStackReward(Items.DIAMOND, 4, 20, "4 Diamonds"),
+        new ItemStackReward(Items.DIAMOND, 5, 20, "5 Diamonds"),
+        new ItemStackReward(Items.DIAMOND, 6, 17, "6 Diamonds"),
+        new ItemStackReward(Items.NETHERITE_INGOT, 1, 25, "Netherite Ingot"),
+        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 7, "Totem of Undying"),
+        new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 5, "Enchanted Golden Apple"),
+        new ItemStackReward(Items.ELYTRA, 1, 3, "Elytra"),
+        new ItemStackReward(Items.NETHER_STAR, 1, 3, "Nether Star")
     );
+
+    static {
+        validateChanceTotal("standard", REWARD_TABLE);
+        validateChanceTotal("super", SUPER_REWARD_TABLE);
+        validateChanceTotal("boss", BOSS_REWARD_TABLE);
+    }
+
+    private static void validateChanceTotal(String name, List<ItemStackReward> rewards) {
+        int total = rewards.stream().mapToInt(ItemStackReward::chance).sum();
+        if (total != 100) {
+            throw new IllegalStateException(name + " reward chances must total 100, got " + total);
+        }
+    }
 
     private List<Cell> snake = new ArrayList<>();
     private List<Cell> previousSnake = new ArrayList<>();
@@ -447,13 +439,16 @@ public final class SnakeGame {
 
         int newlyEarned = reachedMilestones - rewardsEarnedThisRun;
         rewardsEarnedThisRun = reachedMilestones;
-        for (int i = 0; i < newlyEarned; i++) {
-            ItemStackReward reward = rollReward();
-            pendingRewards.add(reward);
-            pendingSounds.add(SoundCue.REWARD);
-            rewardPopupLabel = reward.label();
-            rewardPopupUntil = System.nanoTime() + 2_500_000_000L;
+        if (dailyRewardsAvailable) {
+            for (int i = 0; i < newlyEarned; i++) {
+                ItemStackReward reward = rollReward();
+                pendingRewards.add(reward);
+                pendingSounds.add(SoundCue.REWARD);
+                rewardPopupLabel = reward.label();
+                rewardPopupUntil = System.nanoTime() + 2_500_000_000L;
+            }
         }
+        // Score milestones and skin progression continue after the daily item cap.
         totalRelics += newlyEarned;
         rewardNotificationUntil = System.nanoTime() + REWARD_NOTIFICATION_NANOS;
         saveRelics();
@@ -662,11 +657,13 @@ public final class SnakeGame {
         scorePopupPoints = 150;
         scorePopupUntil = System.nanoTime() + 1_500_000_000L;
         awardMilestoneRewards();
-        ItemStackReward bossReward = rollBossWaveReward();
-        pendingRewards.add(bossReward);
-        pendingSounds.add(SoundCue.REWARD);
-        rewardPopupLabel = activeBossType.displayName() + ": " + bossReward.label();
-        rewardPopupUntil = System.nanoTime() + 3_500_000_000L;
+        if (dailyRewardsAvailable) {
+            ItemStackReward bossReward = rollBossWaveReward();
+            pendingRewards.add(bossReward);
+            pendingSounds.add(SoundCue.REWARD);
+            rewardPopupLabel = activeBossType.displayName() + ": " + bossReward.label();
+            rewardPopupUntil = System.nanoTime() + 3_500_000_000L;
+        }
         checkBossWaveThresholds();
         if (!queuedBossMilestones.isEmpty() && bossWarningRemainingMillis == 0L) {
             startBossWarning(queuedBossMilestones.removeFirst());
@@ -1009,6 +1006,42 @@ public final class SnakeGame {
         return INSTANCE.superOddsActive() ? SUPER_REWARD_TABLE : REWARD_TABLE;
     }
 
+    public static List<RewardOdds> rewardOddsTable(RewardPool pool) {
+        List<ItemStackReward> source = switch (pool) {
+            case STANDARD -> REWARD_TABLE;
+            case SUPER -> SUPER_REWARD_TABLE;
+            case BOSS -> BOSS_REWARD_TABLE;
+        };
+        Map<Item, int[]> grouped = new LinkedHashMap<>();
+        for (ItemStackReward reward : source) {
+            int[] range = grouped.computeIfAbsent(reward.item(),
+                item -> new int[] {Integer.MAX_VALUE, Integer.MIN_VALUE, 0});
+            range[0] = Math.min(range[0], reward.amount());
+            range[1] = Math.max(range[1], reward.amount());
+            range[2] += reward.chance();
+        }
+        return grouped.entrySet().stream()
+            .map(entry -> new RewardOdds(entry.getKey(), entry.getValue()[0],
+                entry.getValue()[1], entry.getValue()[2]))
+            .toList();
+    }
+
+    public boolean updateDailyRewardRemaining(int remaining) {
+        boolean wasAvailable = dailyRewardsAvailable;
+        dailyRewardsAvailable = remaining > 0;
+        if (!dailyRewardsAvailable) {
+            pendingRewards.clear();
+            rewardPopupLabel = "";
+            rewardPopupUntil = 0L;
+            rewardNotificationUntil = 0L;
+        }
+        return wasAvailable && !dailyRewardsAvailable;
+    }
+
+    public void resetDailyRewardStatus() {
+        dailyRewardsAvailable = true;
+    }
+
     public boolean superOddsActive() {
         return score >= 300;
     }
@@ -1216,6 +1249,15 @@ public final class SnakeGame {
     }
 
     public record ItemStackReward(Item item, int amount, int chance, String label) {
+    }
+
+    public record RewardOdds(Item item, int minAmount, int maxAmount, int chance) {
+    }
+
+    public enum RewardPool {
+        STANDARD,
+        SUPER,
+        BOSS
     }
 
     public enum Mode {

@@ -1,7 +1,8 @@
 package com.neonserpent.client;
 
 import com.neonserpent.game.SnakeGame;
-import com.neonserpent.game.SnakeGame.ItemStackReward;
+import com.neonserpent.game.SnakeGame.RewardOdds;
+import com.neonserpent.game.SnakeGame.RewardPool;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,6 +30,8 @@ public final class RewardOddsScreen extends Screen {
     private HitBox previousButton = HitBox.EMPTY;
     private HitBox nextButton = HitBox.EMPTY;
     private HitBox backButton = HitBox.EMPTY;
+    private HitBox poolButton = HitBox.EMPTY;
+    private int selectedPool;
 
     public RewardOddsScreen(Screen parent) {
         super(Component.literal("Neon Serpent - Reward Odds"));
@@ -49,7 +52,9 @@ public final class RewardOddsScreen extends Screen {
         graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, PANEL);
         graphics.fill(panelX + 1, panelY + 1, panelX + panelWidth - 1, panelY + panelHeight - 1, INNER);
 
-        List<ItemStackReward> rewards = SnakeGame.rewardTable();
+        RewardPool[] pools = RewardPool.values();
+        RewardPool selected = pools[selectedPool];
+        List<RewardOdds> rewards = SnakeGame.rewardOddsTable(selected);
         int left = panelX + 16;
 
         // Food that appears directly on the playfield has its own spawn-rate section.
@@ -92,17 +97,27 @@ public final class RewardOddsScreen extends Screen {
         }
 
         graphics.fill(left, panelY + 74, panelX + panelWidth - 16, panelY + 75, 0x8838E8D0);
-        String rewardHeading = SnakeGame.get().superOddsActive()
-            ? "SUPER ODDS // PREMIUM REWARDS"
-            : "MILESTONE REWARDS";
-        graphics.drawString(font, fitText(rewardHeading, panelWidth - 36),
-            panelX + 18, panelY + 79, SnakeGame.get().superOddsActive() ? LIME : CYAN, false);
+        String rewardHeading = switch (selected) {
+            case STANDARD -> "STANDARD REWARDS // BEFORE 300";
+            case SUPER -> "SUPER REWARDS // 300+ POINTS";
+            case BOSS -> "BOSS WAVE BONUS";
+        };
+        graphics.drawString(font, fitText(rewardHeading, Math.max(40, panelWidth - 174)),
+            panelX + 18, panelY + 79, selected == RewardPool.SUPER ? LIME : CYAN, false);
+        String poolLabel = switch (selected) {
+            case STANDARD -> "POOL: NORMAL";
+            case SUPER -> "POOL: SUPER";
+            case BOSS -> "POOL: BOSS";
+        };
+        poolButton = new HitBox(panelX + panelWidth - 150, panelY + 75, 134, 18);
+        drawSmallButton(graphics, poolButton, poolLabel,
+            poolButton.contains(mouseX, mouseY), true);
 
         int amountRight = panelX + panelWidth - 112;
         int chanceRight = panelX + panelWidth - 20;
         int amountCenter = (panelX + panelWidth - 180 + amountRight) / 2;
         int chanceCenter = (panelX + panelWidth - 102 + chanceRight) / 2;
-        int headerY = panelY + 93;
+        int headerY = panelY + 99;
         graphics.fill(left, headerY - 3, panelX + panelWidth - 16, headerY + 12, 0xFF1B3040);
         graphics.drawString(font, "ITEM", left + 30, headerY, WHITE, false);
         graphics.drawCenteredString(font, "COUNT", amountCenter, headerY, PURPLE);
@@ -119,7 +134,7 @@ public final class RewardOddsScreen extends Screen {
         int first = page * pageSize;
         int last = Math.min(rewards.size(), first + pageSize);
         for (int i = first; i < last; i++) {
-            ItemStackReward reward = rewards.get(i);
+            RewardOdds reward = rewards.get(i);
             int rowY = rowsY + (i - first) * rowHeight;
             int rowBottom = rowY + rowHeight - 1;
             graphics.fill(left, rowY, panelX + panelWidth - 16, rowBottom,
@@ -139,7 +154,9 @@ public final class RewardOddsScreen extends Screen {
             int textY = rowY + Math.max(1, (rowHeight - 8) / 2);
             graphics.drawString(font, itemName, left + 30, textY, WHITE, false);
 
-            String amount = reward.amount() + "x";
+            String amount = reward.minAmount() == reward.maxAmount()
+                ? reward.minAmount() + "x"
+                : reward.minAmount() + "-" + reward.maxAmount() + "x";
             graphics.drawCenteredString(font, amount, amountCenter, textY, PURPLE);
             graphics.fill(panelX + panelWidth - 96, rowY + 1, chanceRight, rowBottom, 0x4438E8D0);
             graphics.drawCenteredString(font, reward.chance() + "%", chanceCenter, textY, LIME);
@@ -185,6 +202,11 @@ public final class RewardOddsScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (click.button() == GLFW.GLFW_MOUSE_BUTTON_1) {
+            if (poolButton.contains(click.x(), click.y())) {
+                selectedPool = (selectedPool + 1) % SnakeGame.RewardPool.values().length;
+                page = 0;
+                return true;
+            }
             if (previousButton.contains(click.x(), click.y()) && page > 0) {
                 page--;
                 return true;
