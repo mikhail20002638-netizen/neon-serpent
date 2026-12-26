@@ -36,27 +36,36 @@ public final class SnakeGame {
     private final List<ItemStackReward> pendingRewards = new ArrayList<>();
     private final List<SoundCue> pendingSounds = new ArrayList<>();
     private boolean dailyRewardsAvailable = true;
-    // Standard rewards before the player reaches 300 points. Each range is split
-    // into weighted stack sizes so the displayed odds are exact.
+    // Standard rewards before the player reaches 300 points. Every amount
+    // inside the published range has an explicit weight in the roll table.
     private static final List<ItemStackReward> REWARD_TABLE = List.of(
-        new ItemStackReward(Items.IRON_INGOT, 4, 4, "4 Iron Ingots"),
-        new ItemStackReward(Items.IRON_INGOT, 6, 6, "6 Iron Ingots"),
-        new ItemStackReward(Items.IRON_INGOT, 8, 4, "8 Iron Ingots"),
-        new ItemStackReward(Items.GOLD_INGOT, 3, 6, "3 Gold Ingots"),
-        new ItemStackReward(Items.GOLD_INGOT, 4, 6, "4 Gold Ingots"),
+        new ItemStackReward(Items.IRON_INGOT, 4, 2, "4 Iron Ingots"),
+        new ItemStackReward(Items.IRON_INGOT, 5, 3, "5 Iron Ingots"),
+        new ItemStackReward(Items.IRON_INGOT, 6, 4, "6 Iron Ingots"),
+        new ItemStackReward(Items.IRON_INGOT, 7, 3, "7 Iron Ingots"),
+        new ItemStackReward(Items.IRON_INGOT, 8, 2, "8 Iron Ingots"),
+        new ItemStackReward(Items.GOLD_INGOT, 3, 4, "3 Gold Ingots"),
+        new ItemStackReward(Items.GOLD_INGOT, 4, 4, "4 Gold Ingots"),
+        new ItemStackReward(Items.GOLD_INGOT, 5, 4, "5 Gold Ingots"),
         new ItemStackReward(Items.GOLD_INGOT, 6, 4, "6 Gold Ingots"),
-        new ItemStackReward(Items.EMERALD, 2, 5, "2 Emeralds"),
+        new ItemStackReward(Items.EMERALD, 2, 4, "2 Emeralds"),
         new ItemStackReward(Items.EMERALD, 3, 5, "3 Emeralds"),
-        new ItemStackReward(Items.EMERALD, 4, 4, "4 Emeralds"),
-        new ItemStackReward(Items.REDSTONE, 8, 5, "8 Redstone"),
-        new ItemStackReward(Items.REDSTONE, 12, 8, "12 Redstone"),
-        new ItemStackReward(Items.REDSTONE, 16, 5, "16 Redstone"),
-        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 4, 6, "4 Bottles o' Enchanting"),
+        new ItemStackReward(Items.EMERALD, 4, 5, "4 Emeralds"),
+        new ItemStackReward(Items.REDSTONE, 8, 3, "8 Redstone"),
+        new ItemStackReward(Items.REDSTONE, 10, 3, "10 Redstone"),
+        new ItemStackReward(Items.REDSTONE, 12, 4, "12 Redstone"),
+        new ItemStackReward(Items.REDSTONE, 14, 4, "14 Redstone"),
+        new ItemStackReward(Items.REDSTONE, 16, 4, "16 Redstone"),
+        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 4, 2, "4 Bottles o' Enchanting"),
+        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 5, 3, "5 Bottles o' Enchanting"),
         new ItemStackReward(Items.EXPERIENCE_BOTTLE, 6, 6, "6 Bottles o' Enchanting"),
-        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 8, 4, "8 Bottles o' Enchanting"),
-        new ItemStackReward(Items.GOLDEN_CARROT, 4, 4, "4 Golden Carrots"),
-        new ItemStackReward(Items.GOLDEN_CARROT, 6, 6, "6 Golden Carrots"),
-        new ItemStackReward(Items.GOLDEN_CARROT, 8, 4, "8 Golden Carrots"),
+        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 7, 3, "7 Bottles o' Enchanting"),
+        new ItemStackReward(Items.EXPERIENCE_BOTTLE, 8, 2, "8 Bottles o' Enchanting"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 4, 2, "4 Golden Carrots"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 5, 3, "5 Golden Carrots"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 6, 4, "6 Golden Carrots"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 7, 3, "7 Golden Carrots"),
+        new ItemStackReward(Items.GOLDEN_CARROT, 8, 2, "8 Golden Carrots"),
         new ItemStackReward(Items.ENDER_PEARL, 1, 4, "1 Ender Pearl"),
         new ItemStackReward(Items.ENDER_PEARL, 2, 2, "2 Ender Pearls"),
         new ItemStackReward(Items.FIREWORK_ROCKET, 8, 2, "8 Firework Rockets")
@@ -64,28 +73,30 @@ public final class SnakeGame {
 
     // Premium pool unlocked at 300 points; powerful items remain uncommon.
     private static final List<ItemStackReward> SUPER_REWARD_TABLE = List.of(
-        new ItemStackReward(Items.DIAMOND, 1, 10, "1 Diamond"),
-        new ItemStackReward(Items.DIAMOND, 2, 8, "2 Diamonds"),
-        new ItemStackReward(Items.DIAMOND, 3, 4, "3 Diamonds"),
-        new ItemStackReward(Items.NETHERITE_SCRAP, 1, 8, "1 Netherite Scrap"),
-        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 4, "2 Netherite Scrap"),
-        new ItemStackReward(Items.ANCIENT_DEBRIS, 1, 8, "1 Ancient Debris"),
+        new ItemStackReward(Items.DIAMOND, 1, 6, "1 Diamond"),
+        new ItemStackReward(Items.DIAMOND, 2, 9, "2 Diamonds"),
+        new ItemStackReward(Items.DIAMOND, 3, 10, "3 Diamonds"),
+        new ItemStackReward(Items.NETHERITE_SCRAP, 1, 7, "1 Netherite Scrap"),
+        new ItemStackReward(Items.NETHERITE_SCRAP, 2, 8, "2 Netherite Scrap"),
+        new ItemStackReward(Items.ANCIENT_DEBRIS, 1, 10, "1 Ancient Debris"),
         new ItemStackReward(Items.GOLDEN_APPLE, 1, 10, "1 Golden Apple"),
-        new ItemStackReward(Items.GOLDEN_APPLE, 2, 4, "2 Golden Apples"),
-        new ItemStackReward(Items.EMERALD, 6, 7, "6 Emeralds"),
+        new ItemStackReward(Items.GOLDEN_APPLE, 2, 5, "2 Golden Apples"),
+        new ItemStackReward(Items.EMERALD, 6, 5, "6 Emeralds"),
+        new ItemStackReward(Items.EMERALD, 7, 5, "7 Emeralds"),
         new ItemStackReward(Items.EMERALD, 8, 5, "8 Emeralds"),
-        new ItemStackReward(Items.EMERALD, 10, 3, "10 Emeralds"),
-        new ItemStackReward(Items.SHULKER_BOX, 1, 4, "Shulker Box"),
-        new ItemStackReward(Items.ENDER_CHEST, 1, 4, "Ender Chest"),
-        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 16, "Netherite Upgrade Template"),
-        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 5, "Totem of Undying")
+        new ItemStackReward(Items.EMERALD, 9, 3, "9 Emeralds"),
+        new ItemStackReward(Items.EMERALD, 10, 2, "10 Emeralds"),
+        new ItemStackReward(Items.SHULKER_BOX, 1, 3, "Shulker Box"),
+        new ItemStackReward(Items.ENDER_CHEST, 1, 3, "Ender Chest"),
+        new ItemStackReward(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1, 7, "Netherite Upgrade Template"),
+        new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 2, "Totem of Undying")
     );
 
     // Rare bonus roll for surviving a Boss Wave.
     private static final List<ItemStackReward> BOSS_REWARD_TABLE = List.of(
-        new ItemStackReward(Items.DIAMOND, 4, 20, "4 Diamonds"),
+        new ItemStackReward(Items.DIAMOND, 4, 18, "4 Diamonds"),
         new ItemStackReward(Items.DIAMOND, 5, 20, "5 Diamonds"),
-        new ItemStackReward(Items.DIAMOND, 6, 17, "6 Diamonds"),
+        new ItemStackReward(Items.DIAMOND, 6, 19, "6 Diamonds"),
         new ItemStackReward(Items.NETHERITE_INGOT, 1, 25, "Netherite Ingot"),
         new ItemStackReward(Items.TOTEM_OF_UNDYING, 1, 7, "Totem of Undying"),
         new ItemStackReward(Items.ENCHANTED_GOLDEN_APPLE, 1, 5, "Enchanted Golden Apple"),

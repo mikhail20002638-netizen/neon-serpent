@@ -41,15 +41,15 @@ server only when this mod is installed on both the server and the client.
 
 | Reward | Stack | Chance |
 | --- | ---: | ---: |
-| Diamonds | 1–3 | 22% |
-| Netherite scrap | 1–2 | 12% |
-| Ancient debris | 1 | 8% |
-| Golden apples | 1–2 | 14% |
-| Emeralds | 6–10 | 15% |
-| Shulker box | 1 | 4% |
-| Ender chest | 1 | 4% |
-| Netherite Upgrade Template | 1 | 16% |
-| Totem of Undying | 1 | 5% |
+| Diamonds | 1–3 | 25% |
+| Netherite scrap | 1–2 | 15% |
+| Ancient debris | 1 | 10% |
+| Golden apples | 1–2 | 15% |
+| Emeralds | 6–10 | 20% |
+| Shulker box | 1 | 3% |
+| Ender chest | 1 | 3% |
+| Netherite Upgrade Template | 1 | 7% |
+| Totem of Undying | 1 | 2% |
 | **Total** | | **100%** |
 
 ### Boss wave bonus pool
