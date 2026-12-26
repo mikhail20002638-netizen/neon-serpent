@@ -63,6 +63,7 @@ public final class NeonSerpentClient implements ClientModInitializer {
                 for (SoundCue cue : game.drainPendingSounds()) {
                     var sound = switch (cue) {
                         case START -> SoundEvents.UI_TOAST_IN;
+                        case POWERUP -> SoundEvents.AMETHYST_BLOCK_RESONATE;
                         case EAT_APPLE -> SoundEvents.EXPERIENCE_ORB_PICKUP;
                         case EAT_GOLDEN -> SoundEvents.PLAYER_LEVELUP;
                         case EAT_CRYSTAL -> SoundEvents.AMETHYST_BLOCK_CHIME;
