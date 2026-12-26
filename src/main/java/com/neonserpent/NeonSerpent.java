@@ -1,11 +1,15 @@
 package com.neonserpent;
 
 import com.neonserpent.world.NeonArcadeBlock;
+import com.neonserpent.game.SnakeGame;
+import com.neonserpent.net.ClaimRewardPayload;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -14,12 +18,19 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.level.ServerPlayer;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 /** Common entrypoint: registers the craftable arcade cabinet. */
 public final class NeonSerpent implements ModInitializer {
     public static final String MOD_ID = "neon_serpent";
+    private static final long REWARD_COOLDOWN_NANOS = 1_500_000_000L;
+    private static final Map<UUID, Long> REWARD_COOLDOWNS = new HashMap<>();
 
     public static final ResourceKey<Block> NEON_ARCADE_BLOCK_KEY = ResourceKey.create(
         Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "neon_arcade")
@@ -48,6 +59,28 @@ public final class NeonSerpent implements ModInitializer {
     public void onInitialize() {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
             .register(entries -> entries.accept(NEON_ARCADE_ITEM));
+
+        PayloadTypeRegistry.playC2S().register(ClaimRewardPayload.TYPE, ClaimRewardPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(ClaimRewardPayload.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            long now = System.nanoTime();
+            Long lastClaim = REWARD_COOLDOWNS.get(player.getUUID());
+            if (lastClaim != null && now - lastClaim < REWARD_COOLDOWN_NANOS) {
+                return;
+            }
+
+            Item item = BuiltInRegistries.ITEM.getValue(payload.itemId());
+            if (!SnakeGame.isValidReward(item, payload.amount())) {
+                return;
+            }
+
+            REWARD_COOLDOWNS.put(player.getUUID(), now);
+            ItemStack stack = new ItemStack(item, payload.amount());
+            player.getInventory().add(stack);
+            if (!stack.isEmpty()) {
+                player.drop(stack, false);
+            }
+        });
         // The client opens the UI locally. The server only consumes the
         // matching interaction so normal block use does not run afterwards.
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {

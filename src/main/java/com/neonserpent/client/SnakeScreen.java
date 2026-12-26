@@ -88,14 +88,19 @@ public final class SnakeScreen extends Screen {
         int x = l.panelX() + 22;
         int y = l.panelY() + 16;
         graphics.drawString(font, "NEON SERPENT", x, y, CYAN, false);
+        int badgeX = x + font.width("NEON SERPENT") + 12;
         if (game.superOddsActive()) {
-            drawComboBadge(graphics, "SUPER ODDS", x + font.width("NEON SERPENT") + 12, y);
+            drawComboBadge(graphics, "SUPER ODDS", badgeX, y);
+            badgeX += font.width("SUPER ODDS") + 18;
+        }
+        if (game.shieldActive()) {
+            drawComboBadge(graphics, "SHIELD", badgeX, y);
         }
         if (l.panelWidth() >= 460) {
             graphics.drawString(font, "APPLE +10   GOLDEN +20   ENDER CRYSTAL +40", x, y + 18, MUTED, false);
         }
         if (l.panelWidth() >= 360) {
-            graphics.drawString(font, "MOVE: WASD / ARROWS     ESC: PAUSE + CLOSE", x, y + 28, PURPLE, false);
+            graphics.drawString(font, "MOVE: WASD / ARROWS   SPACE: START/PAUSE   P: PAUSE   R: RESTART", x, y + 28, PURPLE, false);
         }
 
         int right = l.panelX() + l.panelWidth() - 22;
@@ -695,6 +700,24 @@ public final class SnakeScreen extends Screen {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
             game.pause();
             onClose();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_SPACE) {
+            switch (game.mode()) {
+                case READY -> game.startOrResume();
+                case RUNNING -> game.pause();
+                case PAUSED -> game.startOrResume();
+                case COMPLETE, GAME_OVER -> game.newGame();
+            }
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_P) {
+            game.pause();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_R) {
+            game.newGame();
+            game.startOrResume();
             return true;
         }
 

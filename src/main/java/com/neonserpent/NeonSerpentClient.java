@@ -6,13 +6,18 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import com.neonserpent.game.SnakeGame;
+import com.neonserpent.game.SnakeGame.SoundCue;
+import com.neonserpent.net.ClaimRewardPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.sounds.SoundEvents;
 
 /** Client entrypoint for Neon Serpent. */
 public final class NeonSerpentClient implements ClientModInitializer {
@@ -36,14 +41,40 @@ public final class NeonSerpentClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             HeldTorchDynamicLight.tick(client);
             if (client.screen instanceof SnakeScreen) {
-                SnakeGame.get().clientTick();
+                SnakeGame game = SnakeGame.get();
+                game.clientTick();
+                for (SoundCue cue : game.drainPendingSounds()) {
+                    var sound = switch (cue) {
+                        case START -> SoundEvents.UI_TOAST_IN;
+                        case EAT_APPLE -> SoundEvents.EXPERIENCE_ORB_PICKUP;
+                        case EAT_GOLDEN -> SoundEvents.PLAYER_LEVELUP;
+                        case EAT_CRYSTAL -> SoundEvents.AMETHYST_BLOCK_CHIME;
+                        case TAIL_CUT -> SoundEvents.PLAYER_ATTACK_WEAK;
+                        case BOSS_WARNING -> SoundEvents.GHAST_WARN;
+                        case BOSS_START -> SoundEvents.GHAST_SCREAM;
+                        case BOSS_COMPLETE -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE;
+                        case REWARD -> SoundEvents.PLAYER_LEVELUP;
+                        case SHIELD_GAIN -> SoundEvents.AMETHYST_BLOCK_RESONATE;
+                        case SHIELD_BREAK -> SoundEvents.PLAYER_HURT;
+                        case GAME_OVER -> SoundEvents.GENERIC_DEATH;
+                    };
+                    client.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F));
+                }
+
                 if (client.player != null) {
-                    for (var reward : SnakeGame.get().drainPendingRewards()) {
-                        String itemId = BuiltInRegistries.ITEM.getKey(reward.item()).toString();
-                        client.player.connection.sendCommand("give @s " + itemId + " " + reward.amount());
-                        client.player.displayClientMessage(Component.literal(
-                            "§bNeon Serpent §7» §fReward: §e" + reward.label()
-                        ), false);
+                    for (var reward : game.drainPendingRewards()) {
+                        if (ClientPlayNetworking.canSend(ClaimRewardPayload.TYPE)) {
+                            ClientPlayNetworking.send(new ClaimRewardPayload(
+                                BuiltInRegistries.ITEM.getKey(reward.item()), reward.amount()
+                            ));
+                            client.player.displayClientMessage(Component.literal(
+                                "§bNeon Serpent §7» §fReward: §e" + reward.label()
+                            ), false);
+                        } else {
+                            client.player.displayClientMessage(Component.literal(
+                                "§cNeon Serpent §7» §fЧтобы получать награды, установи мод Neon Serpent на сервер."
+                            ), false);
+                        }
                     }
                 }
             }

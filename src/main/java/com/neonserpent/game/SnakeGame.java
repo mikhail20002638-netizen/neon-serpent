@@ -26,11 +26,13 @@ public final class SnakeGame {
     private static final int BOSS_WAVE_SCORE_INTERVAL = 200;
     private static final long BOSS_WARNING_MILLIS = 3_000L;
     private static final long BOSS_WAVE_DURATION_MILLIS = 15_000L;
+    private static final long SHIELD_INVULNERABILITY_MILLIS = 1_500L;
     private static final SnakeGame INSTANCE = new SnakeGame();
 
     private final Random random = new Random();
     private final List<Integer> topScores = new ArrayList<>();
     private final List<ItemStackReward> pendingRewards = new ArrayList<>();
+    private final List<SoundCue> pendingSounds = new ArrayList<>();
     // Standard rewards before the player reaches 300 points.
     private static final List<ItemStackReward> REWARD_TABLE = List.of(
         new ItemStackReward(Items.DIAMOND, 5, 10, "5 Diamonds"),
@@ -118,6 +120,9 @@ public final class SnakeGame {
     private Cell hazardBlock;
     private FoodType foodType = FoodType.APPLE;
     private long specialFoodRemainingMillis;
+    private boolean shieldActive;
+    private int energyCrystalsTowardShield;
+    private long shieldInvulnerabilityRemainingMillis;
     private int nextBossWaveScore = BOSS_WAVE_SCORE_INTERVAL;
     private long bossWarningRemainingMillis;
     private long bossWaveRemainingMillis;
@@ -192,6 +197,11 @@ public final class SnakeGame {
             return;
         }
 
+        if (shieldInvulnerabilityRemainingMillis > 0L) {
+            shieldInvulnerabilityRemainingMillis = Math.max(0L,
+                shieldInvulnerabilityRemainingMillis - CLIENT_TICK_MILLIS);
+        }
+
         if (comboWindowMillis > 0L) {
             comboWindowMillis = Math.max(0L, comboWindowMillis - CLIENT_TICK_MILLIS);
             if (comboWindowMillis == 0L) {
@@ -226,6 +236,7 @@ public final class SnakeGame {
         if (mode == Mode.COMPLETE || mode == Mode.GAME_OVER) {
             return;
         }
+        boolean startingNewRun = mode == Mode.READY;
         if (mode == Mode.READY || mode == Mode.PAUSED) {
             if (mode == Mode.READY && food == null) {
                 // Collectibles only appear once the player actually starts the run.
@@ -237,6 +248,9 @@ public final class SnakeGame {
             previousSnake = new ArrayList<>(snake);
             accumulatorMillis = 0L;
             mode = Mode.RUNNING;
+            if (startingNewRun) {
+                pendingSounds.add(SoundCue.START);
+            }
         }
     }
 
@@ -283,6 +297,10 @@ public final class SnakeGame {
         comboWindowMillis = 0L;
         comboActive = false;
         specialFoodRemainingMillis = 0L;
+        shieldActive = false;
+        energyCrystalsTowardShield = 0;
+        shieldInvulnerabilityRemainingMillis = 0L;
+        pendingSounds.clear();
         nextBossWaveScore = BOSS_WAVE_SCORE_INTERVAL;
         bossWarningRemainingMillis = 0L;
         bossWaveRemainingMillis = 0L;
@@ -337,7 +355,7 @@ public final class SnakeGame {
             return;
         }
 
-        if (nextHead.equals(hazardBlock)) {
+        if (nextHead.equals(hazardBlock) && !absorbHazard()) {
             endGame(GameOverReason.HAZARD);
             return;
         }
@@ -367,7 +385,11 @@ public final class SnakeGame {
             // Keep the new shape stable rather than interpolating through the
             // body section that was removed.
             previousSnake = new ArrayList<>(snake);
+            pendingSounds.add(SoundCue.TAIL_CUT);
             checkBossHazardCollision();
+            if (mode == Mode.RUNNING && eating) {
+                collectFood(collectedType);
+            }
             return;
         }
 
@@ -384,19 +406,37 @@ public final class SnakeGame {
         }
 
         if (eating) {
-            // The first food starts the four-second window. Every following
-            // food inside that window earns double points and extends the chain.
-            comboActive = comboWindowMillis > 0L;
-            int multiplier = comboActive ? 2 : 1;
-            scorePopupPoints = collectedType.points() * multiplier;
-            scorePopupUntil = System.nanoTime() + 1_000_000_000L;
-            score += scorePopupPoints;
-            foodCollected++;
-            comboWindowMillis = COMBO_WINDOW_MILLIS;
-            awardMilestoneRewards();
-            checkBossWaveThresholds();
-            spawnFood();
+            collectFood(collectedType);
         }
+    }
+
+    private void collectFood(FoodType collectedType) {
+        // The first food starts the four-second window. Every following
+        // food inside that window earns double points and extends the chain.
+        comboActive = comboWindowMillis > 0L;
+        int multiplier = comboActive ? 2 : 1;
+        scorePopupPoints = collectedType.points() * multiplier;
+        scorePopupUntil = System.nanoTime() + 1_000_000_000L;
+        score += scorePopupPoints;
+        foodCollected++;
+        comboWindowMillis = COMBO_WINDOW_MILLIS;
+
+        switch (collectedType) {
+            case APPLE -> pendingSounds.add(SoundCue.EAT_APPLE);
+            case GOLDEN_APPLE -> pendingSounds.add(SoundCue.EAT_GOLDEN);
+            case ENERGY_CRYSTAL -> {
+                pendingSounds.add(SoundCue.EAT_CRYSTAL);
+                energyCrystalsTowardShield++;
+                if (energyCrystalsTowardShield >= 2) {
+                    energyCrystalsTowardShield = 0;
+                    grantShield();
+                }
+            }
+        }
+
+        awardMilestoneRewards();
+        checkBossWaveThresholds();
+        spawnFood();
     }
 
     private void awardMilestoneRewards() {
@@ -410,7 +450,8 @@ public final class SnakeGame {
         for (int i = 0; i < newlyEarned; i++) {
             ItemStackReward reward = rollReward();
             pendingRewards.add(reward);
-            rewardPopupLabel = reward.label() + (reward.amount() > 1 ? " x" + reward.amount() : "");
+            pendingSounds.add(SoundCue.REWARD);
+            rewardPopupLabel = reward.label();
             rewardPopupUntil = System.nanoTime() + 2_500_000_000L;
         }
         totalRelics += newlyEarned;
@@ -432,6 +473,7 @@ public final class SnakeGame {
     private void startBossWarning(int milestone) {
         activeBossMilestone = milestone;
         activeBossType = BossType.forMilestone(milestone);
+        pendingSounds.add(SoundCue.BOSS_WARNING);
         bossWarningRemainingMillis = BOSS_WARNING_MILLIS;
         bossWaveRemainingMillis = 0L;
         bossMechanicTimerMillis = 0L;
@@ -444,6 +486,7 @@ public final class SnakeGame {
     }
 
     private void startBossWave() {
+        pendingSounds.add(SoundCue.BOSS_START);
         bossWarningRemainingMillis = 0L;
         bossWaveRemainingMillis = BOSS_WAVE_DURATION_MILLIS;
         bossMechanicTimerMillis = 0L;
@@ -596,7 +639,9 @@ public final class SnakeGame {
         // Boss attacks are head-only. Never test the body or tail against danger cells.
         if (mode != Mode.RUNNING || bossWaveRemainingMillis <= 0L || bossDangerCells.isEmpty()) return;
         Cell head = snake.isEmpty() ? null : snake.get(0);
-        if (head != null && bossDangerCells.stream().anyMatch(cell -> cell.x() == head.x() && cell.y() == head.y())) {
+        if (head != null
+            && bossDangerCells.stream().anyMatch(cell -> cell.x() == head.x() && cell.y() == head.y())
+            && !absorbHazard()) {
             endGame(GameOverReason.BOSS_HAZARD);
         }
     }
@@ -611,14 +656,16 @@ public final class SnakeGame {
         bossWarningCells.clear();
         bossDangerCells.clear();
         bossMineCenters.clear();
+        pendingSounds.add(SoundCue.BOSS_COMPLETE);
+        grantShield();
         score += 150;
         scorePopupPoints = 150;
         scorePopupUntil = System.nanoTime() + 1_500_000_000L;
         awardMilestoneRewards();
         ItemStackReward bossReward = rollBossWaveReward();
         pendingRewards.add(bossReward);
-        rewardPopupLabel = activeBossType.displayName() + ": " + bossReward.label()
-            + (bossReward.amount() > 1 ? " x" + bossReward.amount() : "");
+        pendingSounds.add(SoundCue.REWARD);
+        rewardPopupLabel = activeBossType.displayName() + ": " + bossReward.label();
         rewardPopupUntil = System.nanoTime() + 3_500_000_000L;
         checkBossWaveThresholds();
         if (!queuedBossMilestones.isEmpty() && bossWarningRemainingMillis == 0L) {
@@ -657,6 +704,7 @@ public final class SnakeGame {
         bossMineCenters.clear();
         gameOverReason = reason;
         mode = Mode.GAME_OVER;
+        pendingSounds.add(SoundCue.GAME_OVER);
         recordCurrentScore();
     }
 
@@ -724,12 +772,40 @@ public final class SnakeGame {
             int y = cell.y() + offset[1];
             if (x >= 0 && x < GRID_WIDTH && y >= 0 && y < GRID_HEIGHT) {
                 Cell candidate = new Cell(x, y);
-                if (!occupied.contains(candidate)) {
+                if (!occupied.contains(candidate) && !isAdjacentToHead(candidate)) {
                     adjacent.add(candidate);
                 }
             }
         }
         return adjacent;
+    }
+
+    private boolean isAdjacentToHead(Cell cell) {
+        if (snake.isEmpty()) {
+            return false;
+        }
+        Cell head = snake.getFirst();
+        return Math.abs(head.x() - cell.x()) + Math.abs(head.y() - cell.y()) <= 1;
+    }
+
+    private void grantShield() {
+        if (!shieldActive) {
+            shieldActive = true;
+            pendingSounds.add(SoundCue.SHIELD_GAIN);
+        }
+    }
+
+    private boolean absorbHazard() {
+        if (shieldInvulnerabilityRemainingMillis > 0L) {
+            return true;
+        }
+        if (!shieldActive) {
+            return false;
+        }
+        shieldActive = false;
+        shieldInvulnerabilityRemainingMillis = SHIELD_INVULNERABILITY_MILLIS;
+        pendingSounds.add(SoundCue.SHIELD_BREAK);
+        return true;
     }
 
     private long stepMillis() {
@@ -827,6 +903,14 @@ public final class SnakeGame {
         return hazardBlock;
     }
 
+    public boolean shieldActive() {
+        return shieldActive;
+    }
+
+    public boolean shieldInvulnerable() {
+        return shieldInvulnerabilityRemainingMillis > 0L;
+    }
+
     public long specialFoodRemainingMillis() {
         return specialFoodRemainingMillis;
     }
@@ -900,6 +984,25 @@ public final class SnakeGame {
         List<ItemStackReward> rewards = List.copyOf(pendingRewards);
         pendingRewards.clear();
         return rewards;
+    }
+
+    public List<SoundCue> drainPendingSounds() {
+        List<SoundCue> sounds = List.copyOf(pendingSounds);
+        pendingSounds.clear();
+        return sounds;
+    }
+
+    public static boolean isValidReward(Item item, int amount) {
+        if (item == null || amount <= 0 || amount > 64) {
+            return false;
+        }
+        return containsReward(REWARD_TABLE, item, amount)
+            || containsReward(SUPER_REWARD_TABLE, item, amount)
+            || containsReward(BOSS_REWARD_TABLE, item, amount);
+    }
+
+    private static boolean containsReward(List<ItemStackReward> table, Item item, int amount) {
+        return table.stream().anyMatch(reward -> reward.item() == item && reward.amount() == amount);
     }
 
     public static List<ItemStackReward> rewardTable() {
@@ -1073,6 +1176,21 @@ public final class SnakeGame {
         public int unlockScore() {
             return unlockScore;
         }
+    }
+
+    public enum SoundCue {
+        START,
+        EAT_APPLE,
+        EAT_GOLDEN,
+        EAT_CRYSTAL,
+        TAIL_CUT,
+        BOSS_WARNING,
+        BOSS_START,
+        BOSS_COMPLETE,
+        REWARD,
+        SHIELD_GAIN,
+        SHIELD_BREAK,
+        GAME_OVER
     }
 
     public enum FoodType {
