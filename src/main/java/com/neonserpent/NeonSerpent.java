@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -26,6 +27,8 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
@@ -35,6 +38,7 @@ public final class NeonSerpent implements ModInitializer {
     private static final long REWARD_COOLDOWN_NANOS = 1_500_000_000L;
     private static final Map<UUID, Long> REWARD_COOLDOWNS = new HashMap<>();
     private static DailyRewardLimitStore DAILY_REWARD_LIMITS;
+    private static LocalDate REWARD_DAY = LocalDate.now(ZoneOffset.UTC);
 
     public static final ResourceKey<Block> NEON_ARCADE_BLOCK_KEY = ResourceKey.create(
         Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "neon_arcade")
@@ -75,6 +79,16 @@ public final class NeonSerpent implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
             sendRewardAllowance(handler.player)
         );
+
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            LocalDate currentDay = LocalDate.now(ZoneOffset.UTC);
+            if (!currentDay.equals(REWARD_DAY)) {
+                REWARD_DAY = currentDay;
+                for (ServerPlayer onlinePlayer : server.getPlayerList().getPlayers()) {
+                    sendRewardAllowance(onlinePlayer);
+                }
+            }
+        });
 
         ServerPlayNetworking.registerGlobalReceiver(ClaimRewardPayload.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();

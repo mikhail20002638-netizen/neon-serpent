@@ -77,8 +77,8 @@ public final class DailyRewardLimitStore {
             Files.createDirectories(file.getParent());
             var lines = usageByPlayer.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
-                .map(entry -> entry.getKey() + "\\t" + entry.getValue().date()
-                    + "\\t" + entry.getValue().count())
+                .map(entry -> entry.getKey() + "\t" + entry.getValue().date()
+                    + "\t" + entry.getValue().count())
                 .toList();
             Files.write(temporary, lines, StandardCharsets.UTF_8);
             try {
