@@ -57,6 +57,8 @@ public final class SnakeScreen extends Screen {
     private HitBox newGameButton = HitBox.EMPTY;
     private HitBox oddsButton = HitBox.EMPTY;
     private HitBox skinsButton = HitBox.EMPTY;
+    private HitBox themeButton = HitBox.EMPTY;
+    private HitBox muteButton = HitBox.EMPTY;
 
     public SnakeScreen() {
         super(Component.literal("Neon Serpent"));
@@ -72,6 +74,8 @@ public final class SnakeScreen extends Screen {
         newGameButton = layout.newGameButton();
         oddsButton = layout.oddsButton();
         skinsButton = layout.skinsButton();
+        themeButton = layout.themeButton();
+        muteButton = layout.muteButton();
 
         // Panel frame and dark glass surface.
         graphics.fill(layout.panelX() - 2, layout.panelY() - 2,
@@ -216,13 +220,14 @@ public final class SnakeScreen extends Screen {
         graphics.fill(l.boardX() - 7, l.boardY() - 7,
             l.boardX() + l.boardWidth() + 7, l.boardY() + l.boardHeight() + 7, 0xFF142A35);
         graphics.fill(l.boardX() - 5, l.boardY() - 5,
-            l.boardX() + l.boardWidth() + 5, l.boardY() + l.boardHeight() + 5, BOARD_BG);
+            l.boardX() + l.boardWidth() + 5, l.boardY() + l.boardHeight() + 5,
+            game.selectedTheme().background());
 
         for (int y = 0; y < SnakeGame.GRID_HEIGHT; y++) {
             for (int x = 0; x < SnakeGame.GRID_WIDTH; x++) {
                 int cellX = l.boardX() + x * l.cellSize();
                 int cellY = l.boardY() + y * l.cellSize();
-                int tile = ((x + y) & 1) == 0 ? 0xFF0B1922 : 0xFF0A161F;
+                int tile = game.selectedTheme().tile(((x + y) & 1) == 0);
                 graphics.fill(cellX, cellY, cellX + l.cellSize() - 1,
                     cellY + l.cellSize() - 1, tile);
             }
@@ -617,6 +622,8 @@ public final class SnakeScreen extends Screen {
         boolean newHover = newGameButton.contains(mouseX, mouseY);
         boolean oddsHover = oddsButton.contains(mouseX, mouseY);
         boolean skinsHover = skinsButton.contains(mouseX, mouseY);
+        boolean themeHover = themeButton.contains(mouseX, mouseY);
+        boolean muteHover = muteButton.contains(mouseX, mouseY);
         String startLabel = switch (game.mode()) {
             case READY -> "START";
             case RUNNING -> "RUNNING";
@@ -630,6 +637,9 @@ public final class SnakeScreen extends Screen {
         drawButton(graphics, newGameButton, "NEW GAME", newHover, PURPLE, false);
         drawButton(graphics, oddsButton, "ODDS", oddsHover, LIME, false);
         drawButton(graphics, skinsButton, "SKINS", skinsHover, 0xFFDE91FF, false);
+        drawButton(graphics, themeButton, "THEME", themeHover, 0xFF65D8FF, false);
+        drawButton(graphics, muteButton, game.muted() ? "SOUND OFF" : "SOUND ON",
+            muteHover, game.muted() ? 0xFFFF7777 : LIME, game.muted());
     }
 
     private void drawButton(GuiGraphics graphics, HitBox box, String label,
@@ -689,20 +699,24 @@ public final class SnakeScreen extends Screen {
         int boardY = boardAreaY + (boardAreaHeight - boardHeight) / 2;
         int controlWidth = Math.max(1, panelWidth - 44);
         int gap = 6;
-        int each = Math.max(1, (controlWidth - gap * 3) / 4);
+        int each = Math.max(1, (controlWidth - gap * 4) / 5);
         int startWidth = each;
         int newWidth = each;
         int oddsWidth = each;
-        int skinsWidth = controlWidth - startWidth - newWidth - oddsWidth - gap * 3;
+        int skinsWidth = each;
+        int themeWidth = controlWidth - startWidth - newWidth - oddsWidth - skinsWidth - gap * 4;
         int startX = panelX + 22;
         int freshX = startX + startWidth + gap;
         int oddsX = freshX + newWidth + gap;
         int skinsX = oddsX + oddsWidth + gap;
+        int themeX = skinsX + skinsWidth + gap;
         int buttonY = panelY + panelHeight - 43;
         HitBox start = new HitBox(startX, buttonY, startWidth, 28);
         HitBox fresh = new HitBox(freshX, buttonY, newWidth, 28);
         HitBox odds = new HitBox(oddsX, buttonY, oddsWidth, 28);
         HitBox skins = new HitBox(skinsX, buttonY, skinsWidth, 28);
+        HitBox theme = new HitBox(themeX, buttonY, themeWidth, 28);
+        HitBox mute = new HitBox(panelX + panelWidth - 92, panelY + 8, 70, 18);
         int recipeX = boardX + boardWidth + recipeGap;
         int centeredRecipeY = boardY + (boardHeight - recipeHeight) / 2;
         int minRecipeY = panelY + 58;
@@ -712,7 +726,7 @@ public final class SnakeScreen extends Screen {
             : 0;
         return new Layout(panelX, panelY, panelWidth, panelHeight,
             boardAreaY, boardAreaHeight, boardX, boardY, boardWidth, boardHeight,
-            cell, start, fresh, odds, skins,
+            cell, start, fresh, odds, skins, theme, mute,
             recipeSidebarVisible, recipeX, recipeY, recipeWidth);
     }
 
@@ -735,6 +749,14 @@ public final class SnakeScreen extends Screen {
             if (layout.skinsButton().contains(click.x(), click.y())) {
                 game.acknowledgeSkinUnlocks();
                 Minecraft.getInstance().setScreen(new SnakeSkinsScreen(this));
+                return true;
+            }
+            if (layout.themeButton().contains(click.x(), click.y())) {
+                game.selectNextTheme();
+                return true;
+            }
+            if (layout.muteButton().contains(click.x(), click.y())) {
+                game.toggleMute();
                 return true;
             }
         }
@@ -823,6 +845,8 @@ public final class SnakeScreen extends Screen {
         HitBox newGameButton,
         HitBox oddsButton,
         HitBox skinsButton,
+        HitBox themeButton,
+        HitBox muteButton,
         boolean recipeSidebarVisible,
         int recipeX,
         int recipeY,

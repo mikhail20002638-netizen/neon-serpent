@@ -172,6 +172,8 @@ public final class SnakeGame {
     private long rewardPopupUntil;
     private SnakeSkin selectedSkin = SnakeSkin.CLASSIC;
     private final Set<SnakeSkin> seenSkinUnlocks = new HashSet<>();
+    private BoardTheme selectedTheme = BoardTheme.CYBER_CYAN;
+    private boolean muted;
 
     private SnakeGame() {
         resetRound();
@@ -204,6 +206,8 @@ public final class SnakeGame {
         loadRelics();
         loadSelectedSkin();
         loadSeenSkinUnlocks();
+        loadSelectedTheme();
+        loadMute();
     }
 
     public void clientTick() {
@@ -1401,6 +1405,75 @@ public final class SnakeGame {
 
     private Path skinFile() {
         return FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-skin.txt");
+    }
+
+    public BoardTheme selectedTheme() { return selectedTheme; }
+    public boolean isThemeUnlocked(BoardTheme theme) { return bestScore() >= theme.unlockScore(); }
+    public void selectNextTheme() {
+        BoardTheme[] themes = BoardTheme.values();
+        for (int i = 1; i <= themes.length; i++) {
+            BoardTheme candidate = themes[(selectedTheme.ordinal() + i) % themes.length];
+            if (isThemeUnlocked(candidate)) {
+                selectedTheme = candidate;
+                saveSelectedTheme();
+                return;
+            }
+        }
+    }
+    public boolean muted() { return muted; }
+    public void toggleMute() {
+        muted = !muted;
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-mute.txt");
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, Boolean.toString(muted), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not save mute setting: " + exception.getMessage());
+        }
+    }
+    private void loadMute() {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-mute.txt");
+        try {
+            if (Files.isRegularFile(file)) muted = Boolean.parseBoolean(Files.readString(file, StandardCharsets.UTF_8).trim());
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not load mute setting: " + exception.getMessage());
+        }
+    }
+    private void loadSelectedTheme() {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-theme.txt");
+        try {
+            if (Files.isRegularFile(file)) {
+                BoardTheme saved = BoardTheme.valueOf(Files.readString(file, StandardCharsets.UTF_8).trim());
+                selectedTheme = isThemeUnlocked(saved) ? saved : BoardTheme.CYBER_CYAN;
+            }
+        } catch (IOException | IllegalArgumentException exception) {
+            selectedTheme = BoardTheme.CYBER_CYAN;
+        }
+    }
+    private void saveSelectedTheme() {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("neon-serpent-theme.txt");
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, selectedTheme.name(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            System.err.println("[Neon Serpent] Could not save board theme: " + exception.getMessage());
+        }
+    }
+
+    public enum BoardTheme {
+        CYBER_CYAN("Cyber Cyan", 0, 0xFF07111A, 0xFF0B1922, 0xFF0A161F),
+        NETHER_EMBER("Nether Ember", 100, 0xFF1A0908, 0xFF29100D, 0xFF210C0A),
+        END_VOID("End Void", 200, 0xFF10091C, 0xFF1B102A, 0xFF150D22),
+        EMERALD_TERMINAL("Emerald Terminal", 300, 0xFF06150F, 0xFF0A2117, 0xFF081B13),
+        AMETHYST_CAVE("Amethyst Cave", 500, 0xFF150D20, 0xFF241532, 0xFF1C1129);
+        private final String label; private final int unlockScore; private final int background; private final int tileA; private final int tileB;
+        BoardTheme(String label, int unlockScore, int background, int tileA, int tileB) {
+            this.label=label; this.unlockScore=unlockScore; this.background=background; this.tileA=tileA; this.tileB=tileB;
+        }
+        public String label() { return label; }
+        public int unlockScore() { return unlockScore; }
+        public int background() { return background; }
+        public int tile(boolean alternate) { return alternate ? tileA : tileB; }
     }
 
     public Mode mode() {

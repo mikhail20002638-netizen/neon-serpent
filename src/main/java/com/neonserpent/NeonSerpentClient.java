@@ -76,7 +76,7 @@ public final class NeonSerpentClient implements ClientModInitializer {
                         case SHIELD_BREAK -> SoundEvents.PLAYER_HURT;
                         case GAME_OVER -> SoundEvents.GENERIC_DEATH;
                     };
-                    client.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F));
+                    if (!game.muted()) client.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0F));
                 }
 
                 if (client.player != null) {

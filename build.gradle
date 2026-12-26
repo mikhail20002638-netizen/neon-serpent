@@ -47,6 +47,8 @@ jar {
     exclude '**/neon-serpent-relics.txt'
     exclude '**/neon-serpent-skin.txt'
     exclude '**/neon-serpent-seen-skins.txt'
+    exclude '**/neon-serpent-theme.txt'
+    exclude '**/neon-serpent-mute.txt'
 
     from('LICENSE') {
         rename { fileName -> "${fileName}_${archiveProjectName}" }
