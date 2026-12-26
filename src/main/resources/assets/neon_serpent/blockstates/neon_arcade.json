@@ -1,15 +1,34 @@
 {
   "variants": {
-    "facing=north": { "model": "neon_serpent:block/neon_arcade" },
-    "facing=east": { "model": "neon_serpent:block/neon_arcade", "y": 90 },
-    "facing=south": { "model": "neon_serpent:block/neon_arcade", "y": 180 },
-    "facing=west,playing=false": { "model": "neon_serpent:block/neon_arcade", "y": 270 },
-    "facing=west,playing=true": { "model": "neon_serpent:block/neon_arcade", "y": 270 },
-    "facing=north,playing=false": { "model": "neon_serpent:block/neon_arcade" },
-    "facing=north,playing=true": { "model": "neon_serpent:block/neon_arcade" },
-    "facing=east,playing=false": { "model": "neon_serpent:block/neon_arcade", "y": 90 },
-    "facing=east,playing=true": { "model": "neon_serpent:block/neon_arcade", "y": 90 },
-    "facing=south,playing=false": { "model": "neon_serpent:block/neon_arcade", "y": 180 },
-    "facing=south,playing=true": { "model": "neon_serpent:block/neon_arcade", "y": 180 }
+    "facing=north,playing=false": {
+      "model": "neon_serpent:block/neon_arcade"
+    },
+    "facing=north,playing=true": {
+      "model": "neon_serpent:block/neon_arcade"
+    },
+    "facing=east,playing=false": {
+      "model": "neon_serpent:block/neon_arcade",
+      "y": 90
+    },
+    "facing=east,playing=true": {
+      "model": "neon_serpent:block/neon_arcade",
+      "y": 90
+    },
+    "facing=south,playing=false": {
+      "model": "neon_serpent:block/neon_arcade",
+      "y": 180
+    },
+    "facing=south,playing=true": {
+      "model": "neon_serpent:block/neon_arcade",
+      "y": 180
+    },
+    "facing=west,playing=false": {
+      "model": "neon_serpent:block/neon_arcade",
+      "y": 270
+    },
+    "facing=west,playing=true": {
+      "model": "neon_serpent:block/neon_arcade",
+      "y": 270
+    }
   }
 }
