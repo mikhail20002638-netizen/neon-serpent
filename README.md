@@ -7,20 +7,20 @@ A cyberpunk Snake arcade mod for **Minecraft 1.21.11 + Fabric**.
 - Open the arcade with `/snake` or right-click a crafted **Neon Arcade Cabinet** in the world.
 - Craft and place the cabinet in Survival; it faces the player when placed.
 - Neon cabinet model is built from vanilla Minecraft textures; no custom texture pack is required.
-- Four-button arcade menu: START, NEW GAME, ODDS and SKINS.
+- Arcade menu: START, NEW GAME, ODDS, SKINS and THEME, plus a quick MUTE toggle.
 - Snake segments and food use vanilla Minecraft block and item textures.
 - Smooth movement with WASD or arrow keys.
 - Apples (+10), golden apples (+20), and rare energy crystals (+40).
 - Energy crystals appear with a temporary nearby danger block.
 - Combo scoring, milestone rewards, unlockable skins and local personal bests.
 - Press **Esc** to pause and close the game screen.
-- Rare field power-ups: slow motion, food magnet, tail shears and temporary portals.
-- Daily challenge modifiers rotate by date and grant +50% score.
-- Four boss types, including the warning-based Labyrinth stone-wall pattern.
+- Rare field power-ups: SLOW_MO (5s slower movement), MAGNET (6s pulls food one cell toward the head), SHEARS (cuts three tail segments without reducing score or combo) and PORTALS (8s wrap through board edges). Active timed effects appear as header badges.
+- Daily challenge is deterministic for the current date: Turbo Speed, Only Apples, Boss Every 100 Points or Mirrored Controls. Every challenge grants +50% score.
+- Four boss types: Sweeper, Minefield, Mirror Maze and Labyrinth. Labyrinth warns before temporary stone walls appear; colliding with an active wall ends the run.
 - Five unlockable board palettes: Cyber Cyan, Nether Ember, End Void, Emerald Terminal and Amethyst Cave.
-- The arcade has a persistent mute toggle. Its PLAYING state supports level-12 light and a redstone signal output.
+- The arcade has a persistent mute toggle. Activating its PLAYING state raises block light to level 12 and emits a short redstone pulse (15) for connected circuits.
 - Decorative Neon Trophy block, craftable from gold, amethyst and sea lantern materials.
-- Four server-awarded advancements: 100 points, surviving a boss wave, surviving a self-bite tail cut and 500 points.
+- Four server-awarded advancements: Neon Rookie (100 points), Boss Wave Survivor, Close Call (survive a self-bite tail cut) and Crystal Master (500 points). The client requests only these whitelisted advancement IDs; the server awards them without OP commands.
 
 ## Survival-friendly rewards
 
@@ -73,7 +73,13 @@ server only when this mod is installed on both the server and the client.
 
 ## Board themes
 
-Themes unlock at best scores of 0, 100, 200, 300 and 500 respectively. The selected theme is saved in
+- Cyber Cyan — available from the start.
+- Nether Ember — best score 100.
+- End Void — best score 200.
+- Emerald Terminal — best score 300.
+- Amethyst Cave — best score 500.
+
+Use THEME beside SKINS to cycle through unlocked palettes. The selected theme is saved in
 `config/neon-serpent-theme.txt`; mute state is saved in `config/neon-serpent-mute.txt`.
 
 ## Crafting the Neon Trophy
