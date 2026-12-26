@@ -20,6 +20,7 @@ A cyberpunk Snake arcade mod for **Minecraft 1.21.11 + Fabric**.
 - Five unlockable board palettes: Cyber Cyan, Nether Ember, End Void, Emerald Terminal and Amethyst Cave.
 - The arcade has a persistent mute toggle. Its PLAYING state supports level-12 light and a redstone signal output.
 - Decorative Neon Trophy block, craftable from gold, amethyst and sea lantern materials.
+- Four server-awarded advancements: 100 points, surviving a boss wave, surviving a self-bite tail cut and 500 points.
 
 ## Survival-friendly rewards
 

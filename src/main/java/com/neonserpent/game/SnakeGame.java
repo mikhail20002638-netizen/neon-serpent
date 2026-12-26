@@ -791,6 +791,7 @@ public final class SnakeGame {
         grantShield();
         scorePopupPoints = applyDailyChallengeBonus(150);
         score += scorePopupPoints;
+        queueScoreAchievements();
         scorePopupUntil = System.nanoTime() + 1_500_000_000L;
         awardMilestoneRewards();
         if (dailyRewardsAvailable) {
