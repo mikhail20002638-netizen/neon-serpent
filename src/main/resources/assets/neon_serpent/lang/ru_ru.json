@@ -2,5 +2,13 @@
   "block.neon_serpent.neon_arcade": "Неоновый игровой автомат",
   "item.neon_serpent.neon_arcade": "Неоновый игровой автомат",
   "block.neon_serpent.neon_trophy": "Неоновый кубок",
-  "item.neon_serpent.neon_trophy": "Неоновый кубок"
+  "item.neon_serpent.neon_trophy": "Неоновый кубок",
+  "advancements.neon_serpent.neon_novice.title": "Неон-новичок",
+  "advancements.neon_serpent.neon_novice.description": "Набрать 100 очков.",
+  "advancements.neon_serpent.boss_survivor.title": "Выживший в босс-волне",
+  "advancements.neon_serpent.boss_survivor.description": "Пережить босс-волну.",
+  "advancements.neon_serpent.self_bite_survivor.title": "Укусить себя и выжить",
+  "advancements.neon_serpent.self_bite_survivor.description": "Пережить самостолкновение благодаря обрезке хвоста.",
+  "advancements.neon_serpent.crystal_master.title": "Мастер кристаллов",
+  "advancements.neon_serpent.crystal_master.description": "Набрать 500 очков."
 }

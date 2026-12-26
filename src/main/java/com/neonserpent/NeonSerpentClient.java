@@ -11,6 +11,7 @@ import com.neonserpent.game.SnakeGame;
 import com.neonserpent.game.SnakeGame.SoundCue;
 import com.neonserpent.net.ClaimRewardPayload;
 import com.neonserpent.net.RewardLimitPayload;
+import com.neonserpent.net.GameAchievementPayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -80,6 +81,7 @@ public final class NeonSerpentClient implements ClientModInitializer {
                 }
 
                 if (client.player != null) {
+                    for(String id:game.drainPendingAdvancements()) if(ClientPlayNetworking.canSend(GameAchievementPayload.TYPE)) ClientPlayNetworking.send(new GameAchievementPayload(id));
                     for (var reward : game.drainPendingRewards()) {
                         if (ClientPlayNetworking.canSend(ClaimRewardPayload.TYPE)) {
                             ClientPlayNetworking.send(new ClaimRewardPayload(

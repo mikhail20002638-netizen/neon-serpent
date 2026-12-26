@@ -5,6 +5,7 @@ import com.neonserpent.game.SnakeGame;
 import com.neonserpent.net.ClaimRewardPayload;
 import com.neonserpent.net.DailyRewardLimitStore;
 import com.neonserpent.net.RewardLimitPayload;
+import com.neonserpent.net.GameAchievementPayload;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -95,6 +96,11 @@ public final class NeonSerpent implements ModInitializer {
         DAILY_REWARD_LIMITS = new DailyRewardLimitStore();
         PayloadTypeRegistry.playC2S().register(ClaimRewardPayload.TYPE, ClaimRewardPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(RewardLimitPayload.TYPE, RewardLimitPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(GameAchievementPayload.TYPE, GameAchievementPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(GameAchievementPayload.TYPE,(payload,context)->{
+            if(!GameAchievementPayload.ALLOWED_ADVANCEMENTS.contains(payload.advancementId())) return;
+            context.server().execute(()->{ var advancement=context.server().getAdvancements().get(Identifier.parse(payload.advancementId())); if(advancement!=null) context.player().getAdvancements().award(advancement,"event"); });
+        });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
             sendRewardAllowance(handler.player)
         );

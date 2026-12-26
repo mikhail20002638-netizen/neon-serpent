@@ -38,6 +38,9 @@ public final class SnakeGame {
     private final List<Integer> topScores = new ArrayList<>();
     private final List<ItemStackReward> pendingRewards = new ArrayList<>();
     private final List<SoundCue> pendingSounds = new ArrayList<>();
+    private final List<String> pendingAdvancements = new ArrayList<>();
+    private boolean noviceAchievementQueued;
+    private boolean crystalMasterAchievementQueued;
     private boolean dailyRewardsAvailable = true;
     // Standard rewards before the player reaches 300 points. Every amount
     // inside the published range has an explicit weight in the roll table.
@@ -445,6 +448,7 @@ public final class SnakeGame {
             // body section that was removed.
             previousSnake = new ArrayList<>(snake);
             pendingSounds.add(SoundCue.TAIL_CUT);
+            pendingAdvancements.add("neon_serpent:self_bite_survivor");
             checkBossHazardCollision();
             if (mode == Mode.RUNNING && collectingPowerUp) {
                 collectPowerUp(collectedPowerUp);
@@ -475,6 +479,10 @@ public final class SnakeGame {
         }
     }
 
+    private void queueScoreAchievements() {
+        if (score >= 100 && !noviceAchievementQueued) { noviceAchievementQueued = true; pendingAdvancements.add("neon_serpent:neon_novice"); }
+        if (score >= 500 && !crystalMasterAchievementQueued) { crystalMasterAchievementQueued = true; pendingAdvancements.add("neon_serpent:crystal_master"); }
+    }
     private void collectFood(FoodType collectedType) {
         // The first food starts the four-second window. Every following
         // food inside that window earns double points and extends the chain.
@@ -483,6 +491,7 @@ public final class SnakeGame {
         scorePopupPoints = applyDailyChallengeBonus(collectedType.points() * multiplier);
         scorePopupUntil = System.nanoTime() + 1_000_000_000L;
         score += scorePopupPoints;
+        queueScoreAchievements();
         foodCollected++;
         comboWindowMillis = COMBO_WINDOW_MILLIS;
 
@@ -767,6 +776,7 @@ public final class SnakeGame {
     }
 
     private void completeBossWave() {
+        pendingAdvancements.add("neon_serpent:boss_survivor");
         bossWaveRemainingMillis = 0L;
         bossWarningRemainingMillis = 0L;
         bossMechanicTimerMillis = 0L;
@@ -1227,6 +1237,7 @@ public final class SnakeGame {
         return rewards;
     }
 
+    public List<String> drainPendingAdvancements() { List<String> result=List.copyOf(pendingAdvancements); pendingAdvancements.clear(); return result; }
     public List<SoundCue> drainPendingSounds() {
         List<SoundCue> sounds = List.copyOf(pendingSounds);
         pendingSounds.clear();

@@ -2,5 +2,13 @@
   "block.neon_serpent.neon_arcade": "Neon Arcade Cabinet",
   "item.neon_serpent.neon_arcade": "Neon Arcade Cabinet",
   "block.neon_serpent.neon_trophy": "Neon Trophy",
-  "item.neon_serpent.neon_trophy": "Neon Trophy"
+  "item.neon_serpent.neon_trophy": "Neon Trophy",
+  "advancements.neon_serpent.neon_novice.title": "Neon Rookie",
+  "advancements.neon_serpent.neon_novice.description": "Score 100 points in Neon Serpent.",
+  "advancements.neon_serpent.boss_survivor.title": "Boss Wave Survivor",
+  "advancements.neon_serpent.boss_survivor.description": "Survive a boss wave.",
+  "advancements.neon_serpent.self_bite_survivor.title": "Close Call",
+  "advancements.neon_serpent.self_bite_survivor.description": "Survive a self-collision by cutting the tail.",
+  "advancements.neon_serpent.crystal_master.title": "Crystal Master",
+  "advancements.neon_serpent.crystal_master.description": "Score 500 points in Neon Serpent."
 }
