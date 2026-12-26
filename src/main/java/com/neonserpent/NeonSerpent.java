@@ -45,6 +45,7 @@ public final class NeonSerpent implements ModInitializer {
     private static DailyRewardLimitStore DAILY_REWARD_LIMITS;
     private static LocalDate REWARD_DAY = LocalDate.now(ZoneOffset.UTC);
     private static final Map<GlobalPos, Integer> ARCADE_PULSES = new HashMap<>();
+    private static final Map<UUID, GlobalPos> PLAYER_ARCADES = new HashMap<>();
 
     public static final ResourceKey<Block> NEON_ARCADE_BLOCK_KEY = ResourceKey.create(
         Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "neon_arcade")
@@ -104,7 +105,20 @@ public final class NeonSerpent implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(GameAchievementPayload.TYPE, GameAchievementPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(GameAchievementPayload.TYPE,(payload,context)->{
             if(!GameAchievementPayload.ALLOWED_ADVANCEMENTS.contains(payload.advancementId())) return;
-            context.server().execute(()->{ var advancement=context.server().getAdvancements().get(Identifier.parse(payload.advancementId())); if(advancement!=null) context.player().getAdvancements().award(advancement,"event"); });
+            context.server().execute(()->{
+                GlobalPos arcade=PLAYER_ARCADES.get(context.player().getUUID());
+                if(arcade!=null){
+                    ServerLevel level=context.server().getLevel(arcade.dimension());
+                    if(level!=null && level.getBlockState(arcade.pos()).hasProperty(NeonArcadeBlock.PLAYING)){
+                        level.setBlock(arcade.pos(),level.getBlockState(arcade.pos()).setValue(NeonArcadeBlock.PLAYING,true),Block.UPDATE_ALL);
+                        ARCADE_PULSES.put(arcade,20);
+                    }
+                }
+                if(!payload.advancementId().equals("neon_serpent:new_record")){
+                    var advancement=context.server().getAdvancements().get(Identifier.parse(payload.advancementId()));
+                    if(advancement!=null) context.player().getAdvancements().award(advancement,"event");
+                }
+            });
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
             sendRewardAllowance(handler.player)
@@ -171,7 +185,9 @@ public final class NeonSerpent implements ModInitializer {
             if (world.isClientSide()) return InteractionResult.PASS;
             BlockPos pos = hitResult.getBlockPos();
             world.setBlock(pos, world.getBlockState(pos).setValue(NeonArcadeBlock.PLAYING, true), Block.UPDATE_ALL);
-            ARCADE_PULSES.put(GlobalPos.of(world.dimension(), pos), 20);
+            GlobalPos arcade=GlobalPos.of(world.dimension(),pos);
+            ARCADE_PULSES.put(arcade,20);
+            PLAYER_ARCADES.put(player.getUUID(),arcade);
             return InteractionResult.SUCCESS;
         });
 

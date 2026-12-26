@@ -1044,6 +1044,7 @@ public final class SnakeGame {
         if (score <= 0 || score <= recordedSessionScore) {
             return;
         }
+        if (score > bestScore()) pendingAdvancements.add("neon_serpent:new_record");
 
         if (recordedSessionScore > 0) {
             topScores.remove(Integer.valueOf(recordedSessionScore));
