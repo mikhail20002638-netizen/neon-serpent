@@ -1,4 +1,6 @@
 {
   "block.neon_serpent.neon_arcade": "Neon Arcade Cabinet",
-  "item.neon_serpent.neon_arcade": "Neon Arcade Cabinet"
+  "item.neon_serpent.neon_arcade": "Neon Arcade Cabinet",
+  "block.neon_serpent.neon_trophy": "Neon Trophy",
+  "item.neon_serpent.neon_trophy": "Neon Trophy"
 }

@@ -14,6 +14,12 @@ A cyberpunk Snake arcade mod for **Minecraft 1.21.11 + Fabric**.
 - Energy crystals appear with a temporary nearby danger block.
 - Combo scoring, milestone rewards, unlockable skins and local personal bests.
 - Press **Esc** to pause and close the game screen.
+- Rare field power-ups: slow motion, food magnet, tail shears and temporary portals.
+- Daily challenge modifiers rotate by date and grant +50% score.
+- Four boss types, including the warning-based Labyrinth stone-wall pattern.
+- Five unlockable board palettes: Cyber Cyan, Nether Ember, End Void, Emerald Terminal and Amethyst Cave.
+- The arcade has a persistent mute toggle. Its PLAYING state supports level-12 light and a redstone signal output.
+- Decorative Neon Trophy block, craftable from gold, amethyst and sea lantern materials.
 
 ## Survival-friendly rewards
 
@@ -63,6 +69,16 @@ server only when this mod is installed on both the server and the client.
 | Elytra | 1 | 3% |
 | Nether Star | 1 | 3% |
 | **Total** | | **100%** |
+
+## Board themes
+
+Themes unlock at best scores of 0, 100, 200, 300 and 500 respectively. The selected theme is saved in
+`config/neon-serpent-theme.txt`; mute state is saved in `config/neon-serpent-mute.txt`.
+
+## Crafting the Neon Trophy
+
+Arrange a gold block above an amethyst shard, with a sea lantern at the bottom, in the center column.
+The trophy is decorative and emits a soft light.
 
 ## Crafting the Neon Arcade Cabinet
 

@@ -1,4 +1,6 @@
 {
   "block.neon_serpent.neon_arcade": "Неоновый игровой автомат",
-  "item.neon_serpent.neon_arcade": "Неоновый игровой автомат"
+  "item.neon_serpent.neon_arcade": "Неоновый игровой автомат",
+  "block.neon_serpent.neon_trophy": "Неоновый кубок",
+  "item.neon_serpent.neon_trophy": "Неоновый кубок"
 }

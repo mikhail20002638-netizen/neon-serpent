@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    " A ",
+    " S "
+  ],
+  "key": {
+    "G": "minecraft:gold_block",
+    "A": "minecraft:amethyst_shard",
+    "S": "minecraft:sea_lantern"
+  },
+  "result": {
+    "id": "neon_serpent:neon_trophy",
+    "count": 1
+  }
+}

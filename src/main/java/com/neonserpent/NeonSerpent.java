@@ -46,13 +46,19 @@ public final class NeonSerpent implements ModInitializer {
     public static final ResourceKey<Item> NEON_ARCADE_ITEM_KEY = ResourceKey.create(
         Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "neon_arcade")
     );
+    public static final ResourceKey<Block> NEON_TROPHY_BLOCK_KEY = ResourceKey.create(
+        Registries.BLOCK, Identifier.fromNamespaceAndPath(MOD_ID, "neon_trophy")
+    );
+    public static final ResourceKey<Item> NEON_TROPHY_ITEM_KEY = ResourceKey.create(
+        Registries.ITEM, Identifier.fromNamespaceAndPath(MOD_ID, "neon_trophy")
+    );
 
     public static final Block NEON_ARCADE_BLOCK = Registry.register(
         BuiltInRegistries.BLOCK,
         NEON_ARCADE_BLOCK_KEY,
         new NeonArcadeBlock(BlockBehaviour.Properties.of()
             .strength(3.5F)
-            .lightLevel(state -> 5)
+            .lightLevel(state -> state.getValue(NeonArcadeBlock.PLAYING) ? 12 : 5)
             .setId(NEON_ARCADE_BLOCK_KEY))
     );
 
@@ -63,6 +69,16 @@ public final class NeonSerpent implements ModInitializer {
             new Item.Properties().useBlockDescriptionPrefix().setId(NEON_ARCADE_ITEM_KEY))
     );
 
+    public static final Block NEON_TROPHY_BLOCK = Registry.register(
+        BuiltInRegistries.BLOCK, NEON_TROPHY_BLOCK_KEY,
+        new Block(BlockBehaviour.Properties.of().strength(1.5F).lightLevel(state -> 7).setId(NEON_TROPHY_BLOCK_KEY))
+    );
+    public static final Item NEON_TROPHY_ITEM = Registry.register(
+        BuiltInRegistries.ITEM, NEON_TROPHY_ITEM_KEY,
+        new BlockItem(NEON_TROPHY_BLOCK,
+            new Item.Properties().useBlockDescriptionPrefix().setId(NEON_TROPHY_ITEM_KEY))
+    );
+
     private static void sendRewardAllowance(ServerPlayer player) {
         ServerPlayNetworking.send(player,
             new RewardLimitPayload(DAILY_REWARD_LIMITS.remaining(player.getUUID())));
@@ -71,7 +87,10 @@ public final class NeonSerpent implements ModInitializer {
     @Override
     public void onInitialize() {
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
-            .register(entries -> entries.accept(NEON_ARCADE_ITEM));
+            .register(entries -> {
+                entries.accept(NEON_ARCADE_ITEM);
+                entries.accept(NEON_TROPHY_ITEM);
+            });
 
         DAILY_REWARD_LIMITS = new DailyRewardLimitStore();
         PayloadTypeRegistry.playC2S().register(ClaimRewardPayload.TYPE, ClaimRewardPayload.CODEC);
